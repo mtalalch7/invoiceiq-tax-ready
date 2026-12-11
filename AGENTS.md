@@ -28,3 +28,5 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Brand colors live as tokens in src/styles.css (primary = green accent, review/review-soft = amber "needs review"); components never hard-code colors. Why: one place to change the palette.
