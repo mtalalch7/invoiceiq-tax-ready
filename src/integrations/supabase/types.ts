@@ -72,6 +72,45 @@ export type Database = {
           },
         ]
       }
+      bank_accounts: {
+        Row: {
+          account_last4: string | null
+          bank_name: string
+          business_id: string
+          created_at: string
+          currency: string
+          id: string
+          nickname: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_last4?: string | null
+          bank_name: string
+          business_id: string
+          created_at?: string
+          currency?: string
+          id?: string
+          nickname?: string | null
+        }
+        Update: {
+          account_last4?: string | null
+          bank_name?: string
+          business_id?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          nickname?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_accounts_business_id_fkey"
+            columns: ["business_id"]
+            isOneToOne: false
+            referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bills: {
         Row: {
           bill_date: string | null
