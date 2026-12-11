@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/")({
 const STUDENT_PRICE = "Rs 500";
 
 const plans = [
-  { name: "Free", price: "Rs 0", reads: "15 documents a month", features: ["Bills and receipts", "No bank emails"], highlight: false },
+  { name: "Free", price: "Rs 0", reads: "15 documents a month", features: ["Bills and receipts", "-No bank emails"], highlight: false },
   { name: "Student", price: STUDENT_PRICE, reads: "150 reads a month", features: ["Bank emails", "Budget", "Goals", "Tax pack"], highlight: false },
   { name: "Business Pro", price: "Rs 1,500", reads: "300 reads a month", features: ["Team roles", "Reminders", "Tax pack", "Export"], highlight: true },
 ];
@@ -35,7 +35,7 @@ function Index() {
         <span className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></span>
         <nav className="flex items-center gap-5 text-sm">
           <a href="#pricing" className="hidden text-muted-foreground hover:text-foreground sm:inline">Pricing</a>
-          <a href="#pricing" className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">Start free</a>
+          <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
         </nav>
       </header>
 
@@ -48,7 +48,7 @@ function Index() {
             For small businesses, and for students and freelancers who earn. Stop sorting paper and inboxes at tax time.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#pricing" className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">Start free</a>
+            <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
             <a href="#how" className="rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">How it works</a>
           </div>
         </div>
@@ -95,12 +95,16 @@ function Index() {
                 <p className="mt-1 text-sm font-medium text-primary">{p.reads}</p>
                 <ul className="mt-5 flex-1 space-y-2 text-sm">
                   {p.features.map((f) => (
-                    <li key={f} className="flex gap-2"><span className="text-primary">✓</span>{f}</li>
+                    f.startsWith("-") ? (
+                      <li key={f} className="flex gap-2 text-muted-foreground"><span aria-label="Not included">✕</span>{f.slice(1)}</li>
+                    ) : (
+                      <li key={f} className="flex gap-2"><span className="text-primary" aria-label="Included">✓</span>{f}</li>
+                    )
                   ))}
                 </ul>
-                <a href="#pricing" className={`mt-6 rounded-md px-4 py-2.5 text-center font-medium ${p.highlight ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted"}`}>
+                <Link to="/auth" search={{ mode: "signup" }} className={`mt-6 rounded-md px-4 py-2.5 text-center font-medium ${p.highlight ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border hover:bg-muted"}`}>
                   Choose {p.name}
-                </a>
+                </Link>
               </div>
             ))}
           </div>

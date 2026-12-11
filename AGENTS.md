@@ -30,3 +30,5 @@ use the editor.
 <!-- LOVABLE:END -->
 
 - Brand colors live as tokens in src/styles.css (primary = green accent, review/review-soft = amber "needs review"); components never hard-code colors. Why: one place to change the palette.
+- Supabase browser client lives in src/lib/supabase.ts; signed-in pages sit under src/routes/_authenticated/ (ssr:false gate). Why: session is in localStorage.
+- Student/freelancer accounts are created with account_type 'personal' (set_plan expects 'personal'/'business'). Why: matches DB functions.
