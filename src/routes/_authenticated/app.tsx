@@ -1,8 +1,10 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_TYPES, INCOME_SOURCES, validateStudent } from "@/lib/onboarding";
+import { loadMembership } from "@/lib/workspace";
+import { WorkspaceHeader } from "@/components/workspace-header";
 
 export const Route = createFileRoute("/_authenticated/app")({
   head: () => ({
@@ -19,32 +21,13 @@ export const Route = createFileRoute("/_authenticated/app")({
   component: AppHome,
 });
 
-async function loadMembership() {
-  await supabase.rpc("accept_invites");
-  const { data: u } = await supabase.auth.getUser();
-  const { data, error } = await supabase.from("members").select("business_id, role").eq("user_id", u.user?.id ?? "").limit(1);
-  if (error) throw error;
-  return data?.[0] ?? null;
-}
-
 function AppHome() {
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const q = useQuery({ queryKey: ["membership"], queryFn: loadMembership });
-
-  async function signOut() {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
-  }
 
   return (
     <div className="min-h-screen bg-background font-sans">
-      <header className="mx-auto flex max-w-3xl items-center justify-between px-5 py-5">
-        <span className="text-lg font-bold">Invoice<span className="text-primary">IQ</span></span>
-        <button onClick={signOut} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">Sign out</button>
-      </header>
+      <WorkspaceHeader />
       <main className="mx-auto max-w-xl px-5 pb-16 pt-6">
         {q.isPending ? <p className="text-muted-foreground">Loading…</p>
           : q.isError ? <p className="text-destructive">We couldn't load your account. Please refresh.</p>
@@ -60,6 +43,10 @@ function UploadFirst() {
     <div className="rounded-2xl border border-border p-8 text-center">
       <h1 className="text-2xl font-bold">Upload your first bill or statement</h1>
       <p className="mt-2 text-muted-foreground">A photo of a bill, a receipt, or a bank statement PDF.</p>
+      <Link to="/upload" className="mt-6 inline-block rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
+        Upload a bill or receipt
+      </Link>
+      <p className="mt-4 text-sm text-muted-foreground">Bank statement uploads are coming next.</p>
     </div>
   );
 }

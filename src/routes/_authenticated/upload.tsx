@@ -1,0 +1,266 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useRef, useState, type DragEvent } from "react";
+import { AlertTriangle, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
+import { WorkspaceHeader } from "@/components/workspace-header";
+import { loadMembership, type Membership } from "@/lib/workspace";
+import { supabase } from "@/lib/supabase";
+import {
+  BILL_FILE_ACCEPT,
+  EXTRACTION_TIMEOUT_MS,
+  FILE_READ_ERROR,
+  billExtension,
+  extractionOutcome,
+  validateBillFile,
+  webhookMessage,
+} from "@/lib/uploads";
+
+export const Route = createFileRoute("/_authenticated/upload")({
+  head: () => ({
+    meta: [
+      { title: "Upload bills — InvoiceIQ" },
+      { name: "description", content: "Upload bill photos and PDFs for InvoiceIQ to read." },
+      { property: "og:title", content: "Upload bills — InvoiceIQ" },
+      { property: "og:description", content: "Upload bill photos and PDFs for InvoiceIQ to read." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: UploadPage,
+});
+
+const WEBHOOK_URL = "/api/extract-bill";
+
+type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit";
+type UploadItem = {
+  id: string;
+  name: string;
+  filePath: string | null;
+  status: UploadStatus;
+  message: string | null;
+};
+
+async function getUploadContext(): Promise<{ membership: Membership; accountType: string } | null> {
+  const membership = await loadMembership();
+  if (!membership) return null;
+  const { data, error } = await supabase
+    .from("businesses")
+    .select("account_type")
+    .eq("id", membership.business_id)
+    .single();
+  if (error) throw error;
+  return { membership, accountType: data.account_type };
+}
+
+function UploadPage() {
+  const contextQuery = useQuery({ queryKey: ["upload-context"], queryFn: getUploadContext });
+  const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const [items, setItems] = useState<UploadItem[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const businessId = contextQuery.data?.membership.business_id;
+
+  function updateItem(id: string, patch: Partial<UploadItem>) {
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  async function extractBill(id: string, filePath: string) {
+    updateItem(id, { status: "reading", message: null });
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), EXTRACTION_TIMEOUT_MS);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Your session has expired. Please sign in again.");
+      const response = await fetch(WEBHOOK_URL, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ file_path: filePath, kind: "bill" }),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      let payload: unknown = text;
+      if (text) {
+        try { payload = JSON.parse(text); } catch { payload = text; }
+      }
+      if (response.status === 402) {
+        updateItem(id, {
+          status: "limit",
+          message: webhookMessage(payload, "You have used all the reads in your plan."),
+        });
+        return;
+      }
+      if (!response.ok) throw new Error("Extraction failed");
+      const outcome = extractionOutcome(payload);
+      if (outcome === "failed") throw new Error("Extraction failed");
+      updateItem(id, { status: outcome, message: null });
+    } catch {
+      updateItem(id, { status: "failed", message: FILE_READ_ERROR });
+    } finally {
+      window.clearTimeout(timeout);
+    }
+  }
+
+  async function uploadFile(id: string, file: File) {
+    if (!businessId) return;
+    const extension = billExtension(file.name);
+    if (!extension) return;
+    const filePath = `${businessId}/${crypto.randomUUID()}.${extension}`;
+    updateItem(id, { filePath, status: "uploading" });
+    const { error } = await supabase.storage.from("bills").upload(filePath, file, {
+      contentType: file.type || undefined,
+      upsert: false,
+    });
+    if (error) {
+      updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}` });
+      return;
+    }
+    await extractBill(id, filePath);
+  }
+
+  function acceptFiles(files: File[]) {
+    if (!businessId) return;
+    const accepted: { item: UploadItem; file: File }[] = [];
+    const rejected: UploadItem[] = [];
+    for (const file of files) {
+      const id = crypto.randomUUID();
+      const validationError = validateBillFile(file);
+      if (validationError) {
+        rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError });
+      } else {
+        accepted.push({
+          item: { id, name: file.name, filePath: null, status: "uploading", message: null },
+          file,
+        });
+      }
+    }
+    const additions = [...rejected, ...accepted.map(({ item }) => item)];
+    if (additions.length) setItems((current) => [...additions, ...current]);
+    for (const { item, file } of accepted) void uploadFile(item.id, file);
+  }
+
+  function drop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    acceptFiles(Array.from(event.dataTransfer.files));
+  }
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-5 sm:pt-12">
+        <p className="text-sm font-medium text-primary">Add to your records</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">Upload bills and receipts</h1>
+        <p className="mt-2 text-muted-foreground">Take a photo or choose JPG, PNG and PDF files, up to 10 MB each.</p>
+
+        {contextQuery.isPending ? (
+          <div className="mt-8 h-64 animate-pulse rounded-2xl bg-muted" aria-label="Loading upload" />
+        ) : contextQuery.isError ? (
+          <p className="mt-8 rounded-xl border border-destructive p-5 text-destructive">We couldn't load your account. Please refresh.</p>
+        ) : !contextQuery.data ? (
+          <div className="mt-8 rounded-xl border border-border p-6">
+            <p>Set up your account before uploading a bill.</p>
+            <Link to="/app" className="mt-4 inline-block rounded-md bg-primary px-4 py-2.5 font-medium text-primary-foreground">Finish setup</Link>
+          </div>
+        ) : (
+          <>
+            <div
+              className={`mt-8 rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${dragging ? "border-primary bg-accent" : "border-border bg-card"}`}
+              onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={drop}
+            >
+              <UploadIcon className="mx-auto h-9 w-9 text-primary" aria-hidden />
+              <h2 className="mt-4 text-lg font-semibold">Drop files here</h2>
+              <p className="mt-1 text-sm text-muted-foreground">You can add several files at once.</p>
+              <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+                <button onClick={() => fileInput.current?.click()} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
+                  Choose files
+                </button>
+                <button onClick={() => cameraInput.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
+                  <Camera className="h-4 w-4" aria-hidden /> Take a photo
+                </button>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={BILL_FILE_ACCEPT}
+                className="hidden"
+                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }}
+              />
+              <input
+                ref={cameraInput}
+                type="file"
+                accept="image/jpeg,image/png"
+                capture="environment"
+                className="hidden"
+                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }}
+              />
+            </div>
+
+            {items.length > 0 && (
+              <section className="mt-8" aria-live="polite">
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-lg font-semibold">Your uploads</h2>
+                  <span className="text-sm text-muted-foreground">{items.length} {items.length === 1 ? "file" : "files"}</span>
+                </div>
+                <ul className="mt-4 space-y-3">
+                  {items.map((item) => (
+                    <UploadRow
+                      key={item.id}
+                      item={item}
+                      onRetry={() => item.filePath && void extractBill(item.id, item.filePath)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void }) {
+  const working = item.status === "uploading" || item.status === "reading";
+  const label = item.status === "uploading" ? "Uploading"
+    : item.status === "reading" ? "Reading"
+      : item.status === "saved" ? "Saved"
+        : item.status === "needs_review" ? "Needs a look"
+          : item.status === "limit" ? "Plan limit reached" : "Failed";
+  return (
+    <li className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 shrink-0">
+          {working ? <LoaderCircle className="h-5 w-5 animate-spin text-primary" aria-hidden />
+            : item.status === "saved" ? <Check className="h-5 w-5 text-primary" aria-hidden />
+              : item.status === "needs_review" || item.status === "limit" ? <AlertTriangle className="h-5 w-5 text-review" aria-hidden />
+                : <FileText className="h-5 w-5 text-muted-foreground" aria-hidden />}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
+          <p className={`mt-1 text-sm ${item.status === "needs_review" || item.status === "limit" ? "font-medium text-review" : item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
+            {label}
+          </p>
+          {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {item.filePath && (item.status === "failed" || item.status === "limit") && (
+              <button onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Retry
+              </button>
+            )}
+            {item.status === "limit" && (
+              <a href="/#pricing" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Upgrade</a>
+            )}
+            {item.status === "needs_review" && (
+              <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Review now</Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}

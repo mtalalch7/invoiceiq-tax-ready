@@ -1,0 +1,356 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { AlertTriangle, Check, FileText, Save, X } from "lucide-react";
+import { WorkspaceHeader } from "@/components/workspace-header";
+import { loadMembership } from "@/lib/workspace";
+import { supabase } from "@/lib/supabase";
+import { reviewStatus } from "@/lib/uploads";
+
+export const Route = createFileRoute("/_authenticated/review")({
+  head: () => ({
+    meta: [
+      { title: "Review records — InvoiceIQ" },
+      { name: "description", content: "Check and approve bills and transactions that need your attention." },
+      { property: "og:title", content: "Review records — InvoiceIQ" },
+      { property: "og:description", content: "Check and approve bills and transactions that need your attention." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: ReviewPage,
+});
+
+type Bill = {
+  id: string;
+  business_id: string;
+  vendor: string | null;
+  invoice_no: string | null;
+  bill_date: string | null;
+  due_date: string | null;
+  total: number | null;
+  tax: number | null;
+  category: string | null;
+  duplicate_of: string | null;
+  file_path: string | null;
+};
+
+type Transaction = {
+  id: string;
+  business_id: string;
+  txn_date: string;
+  description: string | null;
+  counterparty: string | null;
+  direction: string;
+  amount: number;
+  category: string | null;
+  tax_category: string | null;
+  tax_deducted: number;
+  note: string | null;
+  bills: { file_path: string | null } | null;
+  statements: { file_path: string | null } | null;
+};
+
+async function getReviewItems() {
+  const membership = await loadMembership();
+  if (!membership) return null;
+  const [billsResult, transactionsResult] = await Promise.all([
+    supabase.from("bills").select("*").eq("business_id", membership.business_id)
+      .eq("status", "needs_review").order("created_at", { ascending: false }).limit(100),
+    supabase.from("transactions").select("*, bills(file_path), statements(file_path)")
+      .eq("business_id", membership.business_id).eq("status", "needs_review")
+      .order("created_at", { ascending: false }).limit(100),
+  ]);
+  if (billsResult.error) throw billsResult.error;
+  if (transactionsResult.error) throw transactionsResult.error;
+  return {
+    businessId: membership.business_id,
+    bills: billsResult.data as Bill[],
+    transactions: transactionsResult.data as Transaction[],
+  };
+}
+
+function ReviewPage() {
+  const query = useQuery({ queryKey: ["review-items"], queryFn: getReviewItems });
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-5 sm:pt-12">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-sm font-medium text-review">Needs review</p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight">Check your records</h1>
+            <p className="mt-2 text-muted-foreground">Compare the original, make corrections, then approve or reject.</p>
+          </div>
+          <Link to="/upload" className="rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Upload a bill</Link>
+        </div>
+
+        {query.isPending ? (
+          <div className="mt-8 h-72 animate-pulse rounded-2xl bg-muted" aria-label="Loading records" />
+        ) : query.isError ? (
+          <p className="mt-8 rounded-xl border border-destructive p-5 text-destructive">We couldn't load your review list. Please refresh.</p>
+        ) : !query.data ? (
+          <div className="mt-8 rounded-xl border border-border p-6">
+            <p>Set up your account to start reviewing records.</p>
+            <Link to="/app" className="mt-4 inline-block rounded-md bg-primary px-4 py-2.5 font-medium text-primary-foreground">Finish setup</Link>
+          </div>
+        ) : query.data.bills.length === 0 && query.data.transactions.length === 0 ? (
+          <div className="mt-8 rounded-2xl border border-border bg-card px-6 py-14 text-center">
+            <Check className="mx-auto h-9 w-9 text-primary" aria-hidden />
+            <h2 className="mt-4 text-xl font-semibold">Nothing needs your attention</h2>
+            <p className="mt-2 text-muted-foreground">New bills and transactions that need a look will appear here.</p>
+          </div>
+        ) : (
+          <div className="mt-10 space-y-12">
+            {query.data.bills.length > 0 && (
+              <ReviewSection title="Bills" count={query.data.bills.length}>
+                {query.data.bills.map((bill) => <BillReview key={bill.id} bill={bill} />)}
+              </ReviewSection>
+            )}
+            {query.data.transactions.length > 0 && (
+              <ReviewSection title="Transactions" count={query.data.transactions.length}>
+                {query.data.transactions.map((transaction) => <TransactionReview key={transaction.id} transaction={transaction} />)}
+              </ReviewSection>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function ReviewSection({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+  return (
+    <section>
+      <div className="mb-4 flex items-center gap-3">
+        <h2 className="text-xl font-semibold">{title}</h2>
+        <span className="rounded-full bg-review-soft px-2.5 py-1 text-xs font-semibold text-review">{count}</span>
+      </div>
+      <div className="space-y-6">{children}</div>
+    </section>
+  );
+}
+
+const inputClass = "mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return <label className="block text-sm font-medium">{label}{children}</label>;
+}
+
+function numberValue(value: string): number | null {
+  if (!value.trim()) return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function BillReview({ bill }: { bill: Bill }) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({
+    vendor: bill.vendor ?? "", invoice_no: bill.invoice_no ?? "", bill_date: bill.bill_date ?? "",
+    due_date: bill.due_date ?? "", total: bill.total?.toString() ?? "", tax: bill.tax?.toString() ?? "",
+    category: bill.category ?? "",
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function set(key: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function update(status?: "unpaid" | "rejected") {
+    setBusy(status ?? "save"); setError(null); setNotice(null);
+    const payload = {
+      vendor: form.vendor.trim() || null,
+      invoice_no: form.invoice_no.trim() || null,
+      bill_date: form.bill_date || null,
+      due_date: form.due_date || null,
+      total: numberValue(form.total),
+      tax: numberValue(form.tax),
+      category: form.category.trim() || null,
+      ...(status ? { status } : {}),
+    };
+    const { error: updateError } = await supabase.from("bills").update(payload)
+      .eq("id", bill.id).eq("business_id", bill.business_id);
+    setBusy(null);
+    if (updateError) { setError(updateError.message); return; }
+    if (status) await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+    else setNotice("Changes saved.");
+  }
+
+  async function notDuplicate() {
+    setBusy("duplicate"); setError(null); setNotice(null);
+    const { error: updateError } = await supabase.from("bills").update({ duplicate_of: null })
+      .eq("id", bill.id).eq("business_id", bill.business_id);
+    setBusy(null);
+    if (updateError) { setError(updateError.message); return; }
+    setNotice("Marked as not a duplicate.");
+    await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div>
+          <h3 className="font-semibold">{bill.vendor || "Unnamed vendor"}</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">{bill.invoice_no || "No invoice number"}</p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-review-soft px-3 py-1 text-xs font-semibold text-review">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Needs review
+        </span>
+      </div>
+      <div className="grid lg:grid-cols-2">
+        <OriginalFile bucket="bills" path={bill.file_path} title={`Original bill from ${bill.vendor || "vendor"}`} />
+        <div className="p-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Vendor"><input className={inputClass} value={form.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
+            <Field label="Invoice number"><input className={inputClass} value={form.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
+            <Field label="Bill date"><input type="date" className={inputClass} value={form.bill_date} onChange={(e) => set("bill_date", e.target.value)} /></Field>
+            <Field label="Due date"><input type="date" className={inputClass} value={form.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
+            <Field label="Total (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.total} onChange={(e) => set("total", e.target.value)} /></Field>
+            <Field label="Tax (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax} onChange={(e) => set("tax", e.target.value)} /></Field>
+            <div className="sm:col-span-2"><Field label="Category"><input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field></div>
+          </div>
+          {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+          {notice && <p className="mt-4 text-sm font-medium text-primary">{notice}</p>}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button disabled={busy !== null} onClick={() => void update(reviewStatus("bill", "approve"))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              <Check className="h-4 w-4" aria-hidden /> {busy === "unpaid" ? "Approving…" : "Approve"}
+            </button>
+            <button disabled={busy !== null} onClick={() => void update(reviewStatus("bill", "reject"))} className="inline-flex items-center gap-1.5 rounded-md border border-destructive px-4 py-2.5 text-sm font-medium text-destructive hover:bg-muted disabled:opacity-60">
+              <X className="h-4 w-4" aria-hidden /> Reject
+            </button>
+            <button disabled={busy !== null} onClick={() => void update()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60">
+              <Save className="h-4 w-4" aria-hidden /> Save changes
+            </button>
+            <button disabled={busy !== null} onClick={() => void notDuplicate()} className="rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60">
+              {busy === "duplicate" ? "Saving…" : "Not a duplicate"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function TransactionReview({ transaction }: { transaction: Transaction }) {
+  const queryClient = useQueryClient();
+  const [form, setForm] = useState({
+    txn_date: transaction.txn_date, description: transaction.description ?? "",
+    counterparty: transaction.counterparty ?? "", direction: transaction.direction,
+    amount: transaction.amount.toString(), category: transaction.category ?? "",
+    tax_category: transaction.tax_category ?? "", tax_deducted: transaction.tax_deducted.toString(),
+    note: transaction.note ?? "",
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const filePath = transaction.bills?.file_path ?? transaction.statements?.file_path ?? null;
+  const bucket = transaction.bills?.file_path ? "bills" : "statements";
+
+  function set(key: keyof typeof form, value: string) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function update(status?: "confirmed" | "rejected") {
+    setBusy(status ?? "save"); setError(null); setNotice(null);
+    const amount = numberValue(form.amount);
+    if (amount === null) { setBusy(null); setError("Enter a valid amount."); return; }
+    const payload = {
+      txn_date: form.txn_date,
+      description: form.description.trim() || null,
+      counterparty: form.counterparty.trim() || null,
+      direction: form.direction.trim(),
+      amount,
+      category: form.category.trim() || null,
+      tax_category: form.tax_category.trim() || null,
+      tax_deducted: numberValue(form.tax_deducted) ?? 0,
+      note: form.note.trim() || null,
+      ...(status ? { status } : {}),
+    };
+    const { error: updateError } = await supabase.from("transactions").update(payload)
+      .eq("id", transaction.id).eq("business_id", transaction.business_id);
+    setBusy(null);
+    if (updateError) { setError(updateError.message); return; }
+    if (status) await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+    else setNotice("Changes saved.");
+  }
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
+        <div>
+          <h3 className="font-semibold">{transaction.counterparty || transaction.description || "Transaction"}</h3>
+          <p className="mt-0.5 text-sm text-muted-foreground">Rs {transaction.amount.toLocaleString()}</p>
+        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-review-soft px-3 py-1 text-xs font-semibold text-review">
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Needs review
+        </span>
+      </div>
+      <div className="grid lg:grid-cols-2">
+        <OriginalFile bucket={bucket} path={filePath} title="Original transaction document" />
+        <div className="p-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Date"><input type="date" className={inputClass} value={form.txn_date} onChange={(e) => set("txn_date", e.target.value)} /></Field>
+            <Field label="Amount (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.amount} onChange={(e) => set("amount", e.target.value)} /></Field>
+            <Field label="Counterparty"><input className={inputClass} value={form.counterparty} onChange={(e) => set("counterparty", e.target.value)} /></Field>
+            <Field label="Direction"><input className={inputClass} value={form.direction} onChange={(e) => set("direction", e.target.value)} /></Field>
+            <div className="sm:col-span-2"><Field label="Description"><input className={inputClass} value={form.description} onChange={(e) => set("description", e.target.value)} /></Field></div>
+            <Field label="Category"><input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field>
+            <Field label="Tax category"><input className={inputClass} value={form.tax_category} onChange={(e) => set("tax_category", e.target.value)} /></Field>
+            <Field label="Tax deducted (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax_deducted} onChange={(e) => set("tax_deducted", e.target.value)} /></Field>
+            <Field label="Note"><input className={inputClass} value={form.note} onChange={(e) => set("note", e.target.value)} /></Field>
+          </div>
+          {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
+          {notice && <p className="mt-4 text-sm font-medium text-primary">{notice}</p>}
+          <div className="mt-5 flex flex-wrap gap-2">
+            <button disabled={busy !== null} onClick={() => void update(reviewStatus("transaction", "approve"))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              <Check className="h-4 w-4" aria-hidden /> {busy === "confirmed" ? "Approving…" : "Approve"}
+            </button>
+            <button disabled={busy !== null} onClick={() => void update(reviewStatus("transaction", "reject"))} className="inline-flex items-center gap-1.5 rounded-md border border-destructive px-4 py-2.5 text-sm font-medium text-destructive hover:bg-muted disabled:opacity-60">
+              <X className="h-4 w-4" aria-hidden /> Reject
+            </button>
+            <button disabled={busy !== null} onClick={() => void update()} className="inline-flex items-center gap-1.5 rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60">
+              <Save className="h-4 w-4" aria-hidden /> Save changes
+            </button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function OriginalFile({ bucket, path, title }: { bucket: string; path: string | null; title: string }) {
+  const query = useQuery({
+    queryKey: ["signed-file", bucket, path],
+    enabled: Boolean(path),
+    staleTime: 45 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from(bucket).createSignedUrl(path!, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+  return (
+    <div className="border-b border-border bg-muted/50 p-5 lg:border-b-0 lg:border-r">
+      <h4 className="mb-3 text-sm font-semibold">Original file</h4>
+      {!path ? (
+        <div className="flex h-72 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background text-center">
+          <FileText className="h-8 w-8 text-muted-foreground" aria-hidden />
+          <p className="mt-3 text-sm text-muted-foreground">No original file attached.</p>
+        </div>
+      ) : query.isPending ? (
+        <div className="h-96 animate-pulse rounded-xl bg-muted" aria-label="Loading original file" />
+      ) : query.isError ? (
+        <p className="rounded-xl border border-border bg-background p-5 text-sm text-destructive">The original file couldn't be loaded. You can still edit this record.</p>
+      ) : path.toLowerCase().endsWith(".pdf") ? (
+        <iframe src={query.data} title={title} className="h-[32rem] w-full rounded-xl border border-border bg-background" />
+      ) : (
+        <a href={query.data} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-border bg-background">
+          <img src={query.data} alt={title} className="max-h-[32rem] w-full object-contain" />
+        </a>
+      )}
+    </div>
+  );
+}

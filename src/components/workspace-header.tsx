@@ -1,0 +1,37 @@
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabase";
+
+const navClass = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
+const activeNavClass = "rounded-md px-3 py-2 text-sm font-medium bg-accent text-accent-foreground";
+
+export function WorkspaceHeader() {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+
+  async function signOut() {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", search: {}, replace: true });
+  }
+
+  return (
+    <header className="border-b border-border bg-background">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+        <Link to="/app" className="text-lg font-bold tracking-tight">
+          Invoice<span className="text-primary">IQ</span>
+        </Link>
+        <div className="flex items-center gap-1 sm:gap-2">
+          <nav className="flex items-center gap-1" aria-label="Workspace">
+            <Link to="/upload" className={navClass} activeProps={{ className: activeNavClass }}>Upload</Link>
+            <Link to="/review" className={navClass} activeProps={{ className: activeNavClass }}>Review</Link>
+          </nav>
+          <button onClick={signOut} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">
+            Sign out
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
