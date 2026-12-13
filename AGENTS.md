@@ -32,3 +32,4 @@ use the editor.
 - Brand colors live as tokens in src/styles.css (primary = green accent, review/review-soft = amber "needs review"); components never hard-code colors. Why: one place to change the palette.
 - Supabase browser client lives in src/lib/supabase.ts; signed-in pages sit under src/routes/_authenticated/ (ssr:false gate). Why: session is in localStorage.
 - Student/freelancer accounts are created with account_type 'personal' (set_plan expects 'personal'/'business'). Why: matches DB functions.
+- Records export rules (who can export, which rows count) live in src/lib/records.ts with tests in src/test/records.test.ts; SheetJS (xlsx) is dynamic-imported in the click handler. Why: keeps the rules testable and the library out of the first load.

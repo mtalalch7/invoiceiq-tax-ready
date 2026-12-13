@@ -26,6 +26,7 @@ export function WorkspaceHeader() {
           <nav className="flex items-center gap-1" aria-label="Workspace">
             <Link to="/upload" className={navClass} activeProps={{ className: activeNavClass }}>Upload</Link>
             <Link to="/review" className={navClass} activeProps={{ className: activeNavClass }}>Review</Link>
+            <Link to="/records" search={{}} className={navClass} activeProps={{ className: activeNavClass }}>Records</Link>
           </nav>
           <button onClick={signOut} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">
             Sign out
