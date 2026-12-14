@@ -33,8 +33,9 @@ function Index() {
     <div className="min-h-screen bg-background font-sans text-foreground">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <span className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></span>
-        <nav className="flex items-center gap-5 text-sm">
+        <nav className="flex items-center gap-3 text-sm sm:gap-5">
           <a href="#pricing" className="hidden text-muted-foreground hover:text-foreground sm:inline">Pricing</a>
+          <Link to="/auth" search={{ mode: "signin" }} className="rounded-md border border-border px-4 py-2 font-medium hover:bg-muted">Sign in</Link>
           <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
         </nav>
       </header>
