@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, Check, Download, Lock, Mail, Send } from "lucide-react";
@@ -218,6 +219,7 @@ function NoteForFiler({ ty }: { ty: number }) {
     setBusy(null);
     if (!r.ok) { setError(taxPackError(r.status, r.payload)); return; }
     setSentTo(email.trim());
+    toast.success(`Tax pack sent to ${email.trim()}`);
   }
 
   return (

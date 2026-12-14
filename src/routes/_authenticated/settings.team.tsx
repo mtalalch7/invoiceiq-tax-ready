@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { SettingsLayout } from "@/components/settings-layout";
@@ -78,6 +79,7 @@ function Team({ workspace }: { workspace: Workspace }) {
     onError: (e: Error) => setError(e.message),
     onSuccess: (clean) => {
       setEmail("");
+      toast.success("Invite saved");
       setNotice(`Invite saved. Ask ${clean} to sign up on InvoiceIQ with this email; they join your team automatically.`);
       return qc.invalidateQueries({ queryKey: key });
     },
@@ -91,7 +93,7 @@ function Team({ workspace }: { workspace: Workspace }) {
     },
     onMutate: () => { setError(null); setNotice(null); },
     onError: (e: Error) => setError(e.message),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => { toast.success("Member removed"); return qc.invalidateQueries({ queryKey: key }); },
   });
 
   const cancelInvite = useMutation({
@@ -102,7 +104,7 @@ function Team({ workspace }: { workspace: Workspace }) {
     },
     onMutate: () => { setError(null); setNotice(null); },
     onError: (e: Error) => setError(e.message),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onSuccess: () => { toast.success("Invite cancelled"); return qc.invalidateQueries({ queryKey: key }); },
   });
 
   if (q.isPending) return <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-label="Loading team" />;

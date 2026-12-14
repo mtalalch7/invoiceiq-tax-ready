@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
+import { toast } from "sonner";
 import { loadMembership, type Membership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import {
@@ -93,6 +94,8 @@ function UploadPage() {
       const outcome = extractionOutcome(payload);
       if (outcome === "failed") throw new Error("Extraction failed");
       updateItem(id, { status: outcome, message: null });
+      if (outcome === "saved") toast.success("Bill saved to your records");
+      else toast("Bill read — please check it in Review");
     } catch {
       updateItem(id, { status: "failed", message: FILE_READ_ERROR, retry: true });
     } finally {
@@ -136,6 +139,13 @@ function UploadPage() {
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
     for (const { item, file } of accepted) void uploadFile(item.id, file);
+  }
+
+  async function trySample() {
+    const res = await fetch("/sample-bill.png");
+    if (!res.ok) return;
+    const blob = await res.blob();
+    acceptFiles([new File([blob], "Sample bill - Al-Noor General Store.png", { type: "image/png" })]);
   }
 
   function drop(event: DragEvent<HTMLDivElement>) {
@@ -197,6 +207,16 @@ function UploadPage() {
                 onChange={(event) => { acceptFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }}
               />
             </div>
+
+            {items.length === 0 && (
+              <p className="mt-4 text-center text-sm text-muted-foreground">
+                No bill handy?{" "}
+                <button type="button" onClick={() => void trySample()} className="font-medium text-primary hover:underline">
+                  Try a sample bill
+                </button>{" "}
+                to see how it works. It uses one read and you can reject it later in Review.
+              </p>
+            )}
 
             {items.length > 0 && (
               <section className="mt-8" aria-live="polite">

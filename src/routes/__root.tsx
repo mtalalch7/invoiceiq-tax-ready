@@ -13,22 +13,24 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "../lib/supabase";
+import { Toaster } from "@/components/ui/sonner";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+    <div className="flex min-h-screen items-center justify-center bg-muted/50 px-4 font-sans">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-8 text-center">
+        <Link to="/" className="text-lg font-bold">Invoice<span className="text-primary">IQ</span></Link>
+        <p className="mt-6 text-6xl font-bold text-primary">404</p>
+        <h1 className="mt-3 text-xl font-semibold text-foreground">We couldn't find that page</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          The link may be old or mistyped. Your bills and records are safe.
         </p>
-        <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
+        <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
+          <Link to="/app" className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            Go to my dashboard
+          </Link>
+          <Link to="/" className="inline-flex items-center justify-center rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">
+            InvoiceIQ home
           </Link>
         </div>
       </div>
@@ -137,6 +139,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
+      <Toaster position="top-center" richColors closeButton />
     </QueryClientProvider>
   );
 }

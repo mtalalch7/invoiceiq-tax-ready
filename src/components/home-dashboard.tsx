@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Check, Target, Upload, Wallet } from "lucide-react";
@@ -218,7 +219,7 @@ function CashBalanceForm({ workspace }: { workspace: Workspace }) {
       const { error } = await supabase.from("businesses").update({ cash_balance: n, cash_as_of: isoDate(new Date()) }).eq("id", business.id);
       if (error) throw error;
     },
-    onSuccess: () => { setOpen(false); return qc.invalidateQueries({ queryKey: ["workspace"] }); },
+    onSuccess: () => { setOpen(false); toast.success("Cash balance updated"); return qc.invalidateQueries({ queryKey: ["workspace"] }); },
   });
   if (!isOwner(membership.role)) {
     return business.cash_balance != null ? <p className="mt-3 text-xs text-muted-foreground">Cash entered: {formatPkr(business.cash_balance)}</p> : null;
@@ -256,7 +257,7 @@ function GoalsCard({ workspace, goals }: { workspace: Workspace; goals: HomeData
       });
       if (error) throw error;
     },
-    onSuccess: () => { setAdding(false); setForm({ name: "", target: "", saved: "", date: "" }); return qc.invalidateQueries({ queryKey: ["home"] }); },
+    onSuccess: () => { setAdding(false); setForm({ name: "", target: "", saved: "", date: "" }); toast.success("Goal added"); return qc.invalidateQueries({ queryKey: ["home"] }); },
   });
 
   return (

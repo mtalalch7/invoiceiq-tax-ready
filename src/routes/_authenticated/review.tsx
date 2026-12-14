@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, Check, FileText, Save, X } from "lucide-react";
@@ -175,8 +176,10 @@ function BillReview({ bill }: { bill: Bill }) {
       .eq("id", bill.id).eq("business_id", bill.business_id);
     setBusy(null);
     if (updateError) { setError(updateError.message); return; }
-    if (status) await queryClient.invalidateQueries({ queryKey: ["review-items"] });
-    else setNotice("Changes saved.");
+    if (status) {
+      toast.success(status === "rejected" ? "Bill rejected" : "Bill confirmed");
+      await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+    } else setNotice("Changes saved.");
   }
 
   async function notDuplicate() {
@@ -273,8 +276,10 @@ function TransactionReview({ transaction }: { transaction: Transaction }) {
       .eq("id", transaction.id).eq("business_id", transaction.business_id);
     setBusy(null);
     if (updateError) { setError(updateError.message); return; }
-    if (status) await queryClient.invalidateQueries({ queryKey: ["review-items"] });
-    else setNotice("Changes saved.");
+    if (status) {
+      toast.success(status === "rejected" ? "Transaction rejected" : "Transaction confirmed");
+      await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+    } else setNotice("Changes saved.");
   }
 
   return (

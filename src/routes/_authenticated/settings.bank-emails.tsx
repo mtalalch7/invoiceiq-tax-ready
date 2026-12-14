@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Check, Copy, ExternalLink, ImageIcon, Lock } from "lucide-react";
@@ -138,11 +139,11 @@ function BankAccounts({ workspace, accounts }: { workspace: Workspace; accounts:
       });
       if (error) throw error;
     },
-    onSuccess: () => { setForm({ bank: "", last4: "", nickname: "" }); return refresh(); },
+    onSuccess: () => { setForm({ bank: "", last4: "", nickname: "" }); toast.success("Bank account added"); return refresh(); },
   });
   const remove = useMutation({
     mutationFn: async (id: string) => { const { error } = await supabase.from("bank_accounts").delete().eq("id", id); if (error) throw error; },
-    onSuccess: refresh,
+    onSuccess: () => { toast.success("Bank account removed"); return refresh(); },
   });
   return (
     <section className={card}>

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Check } from "lucide-react";
@@ -54,7 +55,7 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
     },
     onMutate: () => setError(null),
     onError: (e: Error) => setError(e.message || "We couldn't change your plan. Please try again."),
-    onSuccess: () => qc.invalidateQueries(),
+    onSuccess: () => { toast.success("Plan updated"); return qc.invalidateQueries(); },
   });
 
   if (plans.isPending) return <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-label="Loading plans" />;
