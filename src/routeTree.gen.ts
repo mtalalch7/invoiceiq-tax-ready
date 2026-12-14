@@ -17,9 +17,11 @@ import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/ap
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
+import { Route as AuthenticatedTaxPackRouteImport } from './routes/_authenticated/tax-pack'
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiExtractBillRouteImport } from './routes/api/extract-bill'
+import { Route as ApiTaxPackRouteImport } from './routes/api/tax-pack'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedSettingsDeleteRouteImport } from './routes/_authenticated/settings.delete'
 import { Route as AuthenticatedSettingsPlanRouteImport } from './routes/_authenticated/settings.plan'
@@ -64,6 +66,11 @@ const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
   path: '/review',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTaxPackRoute = AuthenticatedTaxPackRouteImport.update({
+  id: '/tax-pack',
+  path: '/tax-pack',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedUploadRoute = AuthenticatedUploadRouteImport.update({
   id: '/upload',
   path: '/upload',
@@ -77,6 +84,11 @@ const ApiAskRoute = ApiAskRouteImport.update({
 const ApiExtractBillRoute = ApiExtractBillRouteImport.update({
   id: '/api/extract-bill',
   path: '/api/extract-bill',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTaxPackRoute = ApiTaxPackRouteImport.update({
+  id: '/api/tax-pack',
+  path: '/api/tax-pack',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedSettingsIndexRoute =
@@ -112,9 +124,11 @@ export interface FileRoutesByFullPath {
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/review': typeof AuthenticatedReviewRoute
+  '/tax-pack': typeof AuthenticatedTaxPackRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
+  '/api/tax-pack': typeof ApiTaxPackRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -128,9 +142,11 @@ export interface FileRoutesByTo {
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/review': typeof AuthenticatedReviewRoute
+  '/tax-pack': typeof AuthenticatedTaxPackRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
+  '/api/tax-pack': typeof ApiTaxPackRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -146,9 +162,11 @@ export interface FileRoutesById {
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
+  '/_authenticated/tax-pack': typeof AuthenticatedTaxPackRoute
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
+  '/api/tax-pack': typeof ApiTaxPackRoute
   '/_authenticated/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/_authenticated/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -164,9 +182,11 @@ export interface FileRouteTypes {
     | '/insights'
     | '/records'
     | '/review'
+    | '/tax-pack'
     | '/upload'
     | '/api/ask'
     | '/api/extract-bill'
+    | '/api/tax-pack'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -180,9 +200,11 @@ export interface FileRouteTypes {
     | '/insights'
     | '/records'
     | '/review'
+    | '/tax-pack'
     | '/upload'
     | '/api/ask'
     | '/api/extract-bill'
+    | '/api/tax-pack'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -197,9 +219,11 @@ export interface FileRouteTypes {
     | '/_authenticated/insights'
     | '/_authenticated/records'
     | '/_authenticated/review'
+    | '/_authenticated/tax-pack'
     | '/_authenticated/upload'
     | '/api/ask'
     | '/api/extract-bill'
+    | '/api/tax-pack'
     | '/_authenticated/settings/delete'
     | '/_authenticated/settings/plan'
     | '/_authenticated/settings/team'
@@ -212,6 +236,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ApiAskRoute: typeof ApiAskRoute
   ApiExtractBillRoute: typeof ApiExtractBillRoute
+  ApiTaxPackRoute: typeof ApiTaxPackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/tax-pack': {
+      id: '/_authenticated/tax-pack'
+      path: '/tax-pack'
+      fullPath: '/tax-pack'
+      preLoaderRoute: typeof AuthenticatedTaxPackRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/upload': {
       id: '/_authenticated/upload'
       path: '/upload'
@@ -291,6 +323,13 @@ declare module '@tanstack/react-router' {
       path: '/api/extract-bill'
       fullPath: '/api/extract-bill'
       preLoaderRoute: typeof ApiExtractBillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tax-pack': {
+      id: '/api/tax-pack'
+      path: '/api/tax-pack'
+      fullPath: '/api/tax-pack'
+      preLoaderRoute: typeof ApiTaxPackRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/settings/': {
@@ -330,6 +369,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
+  AuthenticatedTaxPackRoute: typeof AuthenticatedTaxPackRoute
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
   AuthenticatedSettingsDeleteRoute: typeof AuthenticatedSettingsDeleteRoute
   AuthenticatedSettingsPlanRoute: typeof AuthenticatedSettingsPlanRoute
@@ -343,6 +383,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
+  AuthenticatedTaxPackRoute: AuthenticatedTaxPackRoute,
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
   AuthenticatedSettingsDeleteRoute: AuthenticatedSettingsDeleteRoute,
   AuthenticatedSettingsPlanRoute: AuthenticatedSettingsPlanRoute,
@@ -359,6 +400,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ApiAskRoute: ApiAskRoute,
   ApiExtractBillRoute: ApiExtractBillRoute,
+  ApiTaxPackRoute: ApiTaxPackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -7,7 +7,7 @@ import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import {
-  bankLabel, billSheetRows, canExport, exportLocked, taxSummaryRows, transactionSheetRows,
+  bankLabel, canExport, downloadRecordsWorkbook, exportLocked,
   type RecordBill, type RecordTxn,
 } from "@/lib/records";
 
@@ -121,7 +121,7 @@ function ExportButton({ data }: { data: NonNullable<Awaited<ReturnType<typeof ge
   const [busy, setBusy] = useState(false);
   if (exportLocked(data.plan)) {
     return (
-      <Link to="/" hash="pricing" className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
+      <Link to="/settings/plan" className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-medium text-muted-foreground hover:bg-muted">
         <Lock className="h-4 w-4" aria-hidden /> Upgrade to export
       </Link>
     );
@@ -129,13 +129,7 @@ function ExportButton({ data }: { data: NonNullable<Awaited<ReturnType<typeof ge
   async function download() {
     setBusy(true);
     try {
-      const XLSX = await import("xlsx");
-      const wb = XLSX.utils.book_new();
-      const tx = transactionSheetRows(data.transactions);
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tx, { header: ["Date", "Bank / account", "Description", "Counterparty", "In (PKR)", "Out (PKR)", "Category", "Tax category", "Tax deducted (PKR)", "Source", "Note"] }), "Transactions");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billSheetRows(data.bills), { header: ["Date", "Vendor", "Invoice no", "Due date", "Total (PKR)", "Tax (PKR)", "Category", "Status"] }), "Bills");
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(taxSummaryRows(data.transactions), { header: ["Tax category", "In (PKR)", "Out (PKR)", "Tax deducted (PKR)"] }), "Summary");
-      XLSX.writeFile(wb, `InvoiceIQ-records-${new Date().toISOString().slice(0, 10)}.xlsx`);
+      await downloadRecordsWorkbook(data.bills, data.transactions, `InvoiceIQ-records-${new Date().toISOString().slice(0, 10)}.xlsx`);
     } finally { setBusy(false); }
   }
   return (

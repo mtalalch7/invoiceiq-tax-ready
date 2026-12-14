@@ -64,3 +64,17 @@ export function taxSummaryRows(txns: RecordTxn[]) {
     "Tax category": k, "In (PKR)": v.in, "Out (PKR)": v.out, "Tax deducted (PKR)": v.tax,
   }));
 }
+
+const TXN_HEADER = ["Date", "Bank / account", "Description", "Counterparty", "In (PKR)", "Out (PKR)", "Category", "Tax category", "Tax deducted (PKR)", "Source", "Note"];
+const BILL_HEADER = ["Date", "Vendor", "Invoice no", "Due date", "Total (PKR)", "Tax (PKR)", "Category", "Status"];
+const SUMMARY_HEADER = ["Tax category", "In (PKR)", "Out (PKR)", "Tax deducted (PKR)"];
+
+/** Build and download the Records workbook (Transactions, Bills, Summary). SheetJS loads on click. */
+export async function downloadRecordsWorkbook(bills: RecordBill[], txns: RecordTxn[], filename: string) {
+  const XLSX = await import("xlsx");
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(transactionSheetRows(txns), { header: TXN_HEADER }), "Transactions");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billSheetRows(bills), { header: BILL_HEADER }), "Bills");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(taxSummaryRows(txns), { header: SUMMARY_HEADER }), "Summary");
+  XLSX.writeFile(wb, filename);
+}
