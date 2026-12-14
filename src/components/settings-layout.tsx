@@ -37,6 +37,7 @@ export function SettingsLayout({
         {q.data && (
           <nav className="mt-6 flex flex-wrap gap-1 border-b border-border pb-3" aria-label="Settings">
             {owner && <Link to="/settings/plan" className={tabClass} activeProps={{ className: activeTabClass }}>Plan</Link>}
+            {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" className={tabClass} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
             {owner && <Link to="/settings/team" className={tabClass} activeProps={{ className: activeTabClass }}>Team</Link>}
             {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete my data</Link>}
           </nav>

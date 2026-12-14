@@ -3,8 +3,8 @@ import { z } from "zod";
 
 const inputSchema = z.object({
   file_path: z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(jpg|jpeg|png|pdf)$/i),
-  kind: z.literal("bill"),
-});
+  kind: z.enum(["bill", "statement"]),
+}).refine((v) => v.kind === "bill" || v.file_path.toLowerCase().endsWith(".pdf"), { message: "Statements must be PDF files." });
 
 const userSchema = z.object({ id: z.string().uuid() });
 const membershipSchema = z.array(z.object({ business_id: z.string().uuid() }));

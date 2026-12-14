@@ -17,12 +17,14 @@ import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/ap
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
+import { Route as AuthenticatedStatementsRouteImport } from './routes/_authenticated/statements'
 import { Route as AuthenticatedTaxPackRouteImport } from './routes/_authenticated/tax-pack'
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiExtractBillRouteImport } from './routes/api/extract-bill'
 import { Route as ApiTaxPackRouteImport } from './routes/api/tax-pack'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
+import { Route as AuthenticatedSettingsBankEmailsRouteImport } from './routes/_authenticated/settings.bank-emails'
 import { Route as AuthenticatedSettingsDeleteRouteImport } from './routes/_authenticated/settings.delete'
 import { Route as AuthenticatedSettingsPlanRouteImport } from './routes/_authenticated/settings.plan'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated/settings.team'
@@ -66,6 +68,11 @@ const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
   path: '/review',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedStatementsRoute = AuthenticatedStatementsRouteImport.update({
+  id: '/statements',
+  path: '/statements',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTaxPackRoute = AuthenticatedTaxPackRouteImport.update({
   id: '/tax-pack',
   path: '/tax-pack',
@@ -97,6 +104,12 @@ const AuthenticatedSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsBankEmailsRoute =
+  AuthenticatedSettingsBankEmailsRouteImport.update({
+    id: '/settings/bank-emails',
+    path: '/settings/bank-emails',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsDeleteRoute =
   AuthenticatedSettingsDeleteRouteImport.update({
     id: '/settings/delete',
@@ -124,11 +137,13 @@ export interface FileRoutesByFullPath {
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/review': typeof AuthenticatedReviewRoute
+  '/statements': typeof AuthenticatedStatementsRoute
   '/tax-pack': typeof AuthenticatedTaxPackRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -142,11 +157,13 @@ export interface FileRoutesByTo {
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/review': typeof AuthenticatedReviewRoute
+  '/statements': typeof AuthenticatedStatementsRoute
   '/tax-pack': typeof AuthenticatedTaxPackRoute
   '/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -162,11 +179,13 @@ export interface FileRoutesById {
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
+  '/_authenticated/statements': typeof AuthenticatedStatementsRoute
   '/_authenticated/tax-pack': typeof AuthenticatedTaxPackRoute
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/_authenticated/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/_authenticated/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/_authenticated/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -182,11 +201,13 @@ export interface FileRouteTypes {
     | '/insights'
     | '/records'
     | '/review'
+    | '/statements'
     | '/tax-pack'
     | '/upload'
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/settings/bank-emails'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -200,11 +221,13 @@ export interface FileRouteTypes {
     | '/insights'
     | '/records'
     | '/review'
+    | '/statements'
     | '/tax-pack'
     | '/upload'
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/settings/bank-emails'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -219,11 +242,13 @@ export interface FileRouteTypes {
     | '/_authenticated/insights'
     | '/_authenticated/records'
     | '/_authenticated/review'
+    | '/_authenticated/statements'
     | '/_authenticated/tax-pack'
     | '/_authenticated/upload'
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/_authenticated/settings/bank-emails'
     | '/_authenticated/settings/delete'
     | '/_authenticated/settings/plan'
     | '/_authenticated/settings/team'
@@ -297,6 +322,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedReviewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/statements': {
+      id: '/_authenticated/statements'
+      path: '/statements'
+      fullPath: '/statements'
+      preLoaderRoute: typeof AuthenticatedStatementsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/tax-pack': {
       id: '/_authenticated/tax-pack'
       path: '/tax-pack'
@@ -339,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/bank-emails': {
+      id: '/_authenticated/settings/bank-emails'
+      path: '/settings/bank-emails'
+      fullPath: '/settings/bank-emails'
+      preLoaderRoute: typeof AuthenticatedSettingsBankEmailsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/delete': {
       id: '/_authenticated/settings/delete'
       path: '/settings/delete'
@@ -369,8 +408,10 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
+  AuthenticatedStatementsRoute: typeof AuthenticatedStatementsRoute
   AuthenticatedTaxPackRoute: typeof AuthenticatedTaxPackRoute
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
+  AuthenticatedSettingsBankEmailsRoute: typeof AuthenticatedSettingsBankEmailsRoute
   AuthenticatedSettingsDeleteRoute: typeof AuthenticatedSettingsDeleteRoute
   AuthenticatedSettingsPlanRoute: typeof AuthenticatedSettingsPlanRoute
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
@@ -383,8 +424,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
+  AuthenticatedStatementsRoute: AuthenticatedStatementsRoute,
   AuthenticatedTaxPackRoute: AuthenticatedTaxPackRoute,
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
+  AuthenticatedSettingsBankEmailsRoute: AuthenticatedSettingsBankEmailsRoute,
   AuthenticatedSettingsDeleteRoute: AuthenticatedSettingsDeleteRoute,
   AuthenticatedSettingsPlanRoute: AuthenticatedSettingsPlanRoute,
   AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,

@@ -12,3 +12,5 @@
 - [x] Insights page from real data only (monthly spend by category filter, top payees, income by source); upload prompt when empty.
 - [x] Ask panel on Home and Insights via same-origin /api/ask → n8n /webhook/ask.
 - [x] Tax pack page (owner, tax filer): tax year picker, readiness checklist, Excel for the year, filer note via /api/tax-pack → n8n W4 (preview, edit, send), invite tax filer.
+- [x] Settings > Bank emails (Student/Pro): private address + Copy, 3-step Gmail guide, Gmail confirmation link as a button (code otherwise), bank accounts list.
+- [x] Statements page: 12-month (Jul–Jun) grid per bank account (Received / Locked / Missing), upload a statement PDF → statements bucket → /api/extract-bill kind "statement".

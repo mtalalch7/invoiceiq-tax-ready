@@ -20,7 +20,8 @@ export const Route = createFileRoute("/_authenticated/settings/")({
 function SettingsHome() {
   return (
     <SettingsLayout title="Settings">
-      {(w) => (isOwner(w.membership.role) ? <Navigate to="/settings/plan" replace /> : <OwnerOnly />)}
+      {(w) => (isOwner(w.membership.role) ? <Navigate to="/settings/plan" replace />
+        : w.membership.role !== "tax_filer" ? <Navigate to="/settings/bank-emails" replace /> : <OwnerOnly />)}
     </SettingsLayout>
   );
 }
