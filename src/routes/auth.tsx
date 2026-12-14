@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowBigUp, Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 
@@ -34,6 +34,8 @@ function AuthPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const checkCaps = (e: React.KeyboardEvent<HTMLInputElement>) => setCapsLock(e.getModifierState("CapsLock"));
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,7 +69,7 @@ function AuthPage() {
           <div>
             <label htmlFor="password" className="block text-sm font-medium">Password</label>
             <div className="relative mt-1">
-              <input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} className={`${input} pr-11`} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} className={`${input} pr-11`} value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={checkCaps} onKeyUp={checkCaps} onBlur={() => setCapsLock(false)} aria-describedby={capsLock ? "caps-lock-warning" : undefined} />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
@@ -78,6 +80,11 @@ function AuthPage() {
                 {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
               </button>
             </div>
+            {capsLock && (
+              <p id="caps-lock-warning" role="status" className="mt-1.5 flex items-center gap-1.5 text-sm text-review">
+                <ArrowBigUp className="h-4 w-4" aria-hidden /> Caps Lock is on
+              </p>
+            )}
           </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           {notice && <p className="rounded-md bg-accent p-3 text-sm text-accent-foreground">{notice}</p>}
