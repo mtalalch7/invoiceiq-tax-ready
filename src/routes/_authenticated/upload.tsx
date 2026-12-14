@@ -12,7 +12,9 @@ import {
   FILE_READ_ERROR,
   billExtension,
   extractionOutcome,
+  isSampleBill,
   readErrorFor,
+  SAMPLE_BILL_PREFIX,
   validateBillFile,
 } from "@/lib/uploads";
 
@@ -93,6 +95,13 @@ function UploadPage() {
       }
       const outcome = extractionOutcome(payload);
       if (outcome === "failed") throw new Error("Extraction failed");
+      if (isSampleBill(filePath)) {
+        // A made-up bill must never reach the records: park it in Review, where it can only be rejected.
+        await supabase.from("bills").update({ status: "needs_review" }).eq("file_path", filePath);
+        updateItem(id, { status: "needs_review", message: "Sample bill read. Open Review to see what we found, then reject it." });
+        toast("Sample bill read — see it in Review");
+        return;
+      }
       updateItem(id, { status: outcome, message: null });
       if (outcome === "saved") toast.success("Bill saved to your records");
       else toast("Bill read — please check it in Review");
@@ -103,11 +112,11 @@ function UploadPage() {
     }
   }
 
-  async function uploadFile(id: string, file: File) {
+  async function uploadFile(id: string, file: File, sample = false) {
     if (!businessId) return;
     const extension = billExtension(file.name);
     if (!extension) return;
-    const filePath = `${businessId}/${crypto.randomUUID()}.${extension}`;
+    const filePath = `${businessId}/${sample ? SAMPLE_BILL_PREFIX : ""}${crypto.randomUUID()}.${extension}`;
     updateItem(id, { filePath, status: "uploading" });
     const { error } = await supabase.storage.from("bills").upload(filePath, file, {
       contentType: file.type || undefined,
@@ -120,7 +129,7 @@ function UploadPage() {
     await extractBill(id, filePath);
   }
 
-  function acceptFiles(files: File[]) {
+  function acceptFiles(files: File[], sample = false) {
     if (!businessId) return;
     const accepted: { item: UploadItem; file: File }[] = [];
     const rejected: UploadItem[] = [];
@@ -138,14 +147,14 @@ function UploadPage() {
     }
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
-    for (const { item, file } of accepted) void uploadFile(item.id, file);
+    for (const { item, file } of accepted) void uploadFile(item.id, file, sample);
   }
 
   async function trySample() {
     const res = await fetch("/sample-bill.png");
     if (!res.ok) return;
     const blob = await res.blob();
-    acceptFiles([new File([blob], "Sample bill - Al-Noor General Store.png", { type: "image/png" })]);
+    acceptFiles([new File([blob], "Sample bill - Al-Noor General Store.png", { type: "image/png" })], true);
   }
 
   function drop(event: DragEvent<HTMLDivElement>) {
@@ -214,7 +223,7 @@ function UploadPage() {
                 <button type="button" onClick={() => void trySample()} className="font-medium text-primary hover:underline">
                   Try a sample bill
                 </button>{" "}
-                to see how it works. It uses one read and you can reject it later in Review.
+                to see how it works. It uses one read, goes to Review, and never enters your records.
               </p>
             )}
 

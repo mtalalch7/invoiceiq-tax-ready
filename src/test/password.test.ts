@@ -10,3 +10,13 @@ describe("password rules", () => {
     expect(passwordOk("x".repeat(73))).toBe(false);
   });
 });
+
+describe("sample bills", () => {
+  it("are recognised by their file name", async () => {
+    const { isSampleBill } = await import("@/lib/uploads");
+    expect(isSampleBill("biz/sample-123.png")).toBe(true);
+    expect(isSampleBill("biz/123.png")).toBe(false);
+    expect(isSampleBill("biz/my-sample-123.png")).toBe(false);
+    expect(isSampleBill(null)).toBe(false);
+  });
+});

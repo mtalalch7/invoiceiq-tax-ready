@@ -91,3 +91,11 @@ export function readErrorFor(httpStatus: number, payload: unknown): ReadError {
   }
   return { status: "failed", message: FILE_READ_ERROR, retry: true };
 }
+
+/** Sample bills (from "Try a sample bill") are stored as <business>/sample-<uuid>.<ext>. */
+export const SAMPLE_BILL_PREFIX = "sample-";
+export const SAMPLE_BILL_BLOCKED = "This is a made-up sample bill, so it can't be approved. Reject it to clear it.";
+
+export function isSampleBill(filePath: string | null | undefined): boolean {
+  return !!filePath && /(^|\/)sample-[^/]+$/.test(filePath);
+}

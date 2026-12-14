@@ -6,7 +6,7 @@ import { AlertTriangle, Check, FileText, Save, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
-import { reviewStatus } from "@/lib/uploads";
+import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -160,7 +160,10 @@ function BillReview({ bill }: { bill: Bill }) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
+  const sample = isSampleBill(bill.file_path);
+
   async function update(status?: "unpaid" | "rejected") {
+    if (sample && status === "unpaid") return;
     setBusy(status ?? "save"); setError(null); setNotice(null);
     const payload = {
       vendor: form.vendor.trim() || null,
@@ -215,10 +218,17 @@ function BillReview({ bill }: { bill: Bill }) {
             <Field label="Tax (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax} onChange={(e) => set("tax", e.target.value)} /></Field>
             <div className="sm:col-span-2"><Field label="Category"><input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field></div>
           </div>
+          {sample && <p className="mt-4 rounded-md bg-review-soft p-3 text-sm font-medium text-review">{SAMPLE_BILL_BLOCKED}</p>}
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
           {notice && <p className="mt-4 text-sm font-medium text-primary">{notice}</p>}
           <div className="mt-5 flex flex-wrap gap-2">
-            <button disabled={busy !== null} onClick={() => void update(reviewStatus("bill", "approve"))} className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            <button
+              disabled={busy !== null}
+              aria-disabled={sample}
+              title={sample ? SAMPLE_BILL_BLOCKED : undefined}
+              onClick={() => { if (!sample) void update(reviewStatus("bill", "approve")); }}
+              className={`inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-60 ${sample ? "cursor-not-allowed opacity-40" : "hover:bg-primary/90"}`}
+            >
               <Check className="h-4 w-4" aria-hidden /> {busy === "unpaid" ? "Approving…" : "Approve"}
             </button>
             <button disabled={busy !== null} onClick={() => void update(reviewStatus("bill", "reject"))} className="inline-flex items-center gap-1.5 rounded-md border border-destructive px-4 py-2.5 text-sm font-medium text-destructive hover:bg-muted disabled:opacity-60">
