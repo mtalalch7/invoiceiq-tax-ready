@@ -41,7 +41,7 @@ export function SettingsLayout({
             {owner && <Link to="/settings/plan" className={tabClass + hl("Plan")} activeProps={{ className: activeTabClass }}>Plan</Link>}
             {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" className={tabClass + hl("Bank emails")} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
             {owner && <Link to="/settings/team" className={tabClass + hl("Team")} activeProps={{ className: activeTabClass }}>Team</Link>}
-            {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete my data</Link>}
+            {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete account</Link>}
           </nav>
         )}
 

@@ -62,3 +62,11 @@ describe("reading errors on upload", () => {
     expect(readErrorFor(500, "oops")).toEqual({ status: "failed", message: FILE_READ_ERROR, retry: true });
   });
 });
+
+describe("accountDeleteError", () => {
+  it("explains when the delete_my_account function isn't installed yet", async () => {
+    const { accountDeleteError } = await import("@/lib/settings");
+    expect(accountDeleteError({ code: "PGRST202", message: "Could not find the function" })).toContain("isn't switched on yet");
+    expect(accountDeleteError({ code: "42501", message: "denied" })).toContain("denied");
+  });
+});

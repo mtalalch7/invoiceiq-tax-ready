@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { SettingsLayout } from "@/components/settings-layout";
 import { supabase } from "@/lib/supabase";
 import type { Workspace } from "@/lib/workspace";
+import { accountDeleteError } from "@/lib/settings";
 
 export const Route = createFileRoute("/_authenticated/settings/delete")({
   head: () => ({
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/settings/delete")({
 
 function DeletePage() {
   return (
-    <SettingsLayout title="Delete my data" ownerOnly>
+    <SettingsLayout title="Delete my data or account" ownerOnly>
       {(w) => <DeleteData workspace={w} />}
     </SettingsLayout>
   );
@@ -44,6 +45,7 @@ function DeleteData({ workspace }: { workspace: Workspace }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const matches = typed.trim() === business.name.trim();
+  const [whole, setWhole] = useState(false);
 
   async function remove() {
     if (!matches) return;
@@ -54,6 +56,19 @@ function DeleteData({ workspace }: { workspace: Workspace }) {
     if (e || !data?.length) {
       setBusy(false);
       setError(e?.message ?? "We couldn't delete your data. Please try again.");
+      return;
+    }
+    if (whole) {
+      const { error: e2 } = await supabase.rpc("delete_my_account");
+      if (e2) {
+        setBusy(false);
+        setError(accountDeleteError(e2));
+        return;
+      }
+      await qc.cancelQueries();
+      qc.clear();
+      await supabase.auth.signOut();
+      navigate({ to: "/", replace: true });
       return;
     }
     await qc.cancelQueries();
@@ -68,10 +83,21 @@ function DeleteData({ workspace }: { workspace: Workspace }) {
         <div>
           <h2 className="font-semibold">This deletes everything for {business.name}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            All bills, transactions, statements, uploaded files, goals and team members are removed for good. Your login stays, so you can start again.
+            All bills, transactions, statements, uploaded files, goals and team members are removed for good.
           </p>
         </div>
       </div>
+      <fieldset className="mt-5 space-y-2 text-sm">
+        <legend className="font-medium">What should we delete?</legend>
+        <label className="flex items-start gap-2">
+          <input type="radio" name="what" className="mt-1" checked={!whole} onChange={() => setWhole(false)} />
+          <span><span className="font-medium">Only my data.</span> Your login stays, so you can sign in and start again.</span>
+        </label>
+        <label className="flex items-start gap-2">
+          <input type="radio" name="what" className="mt-1" checked={whole} onChange={() => setWhole(true)} />
+          <span><span className="font-medium">My data and my account.</span> Your login is removed too and you are signed out. You would need to sign up again to use InvoiceIQ.</span>
+        </label>
+      </fieldset>
       <label className="mt-5 block text-sm font-medium">
         Type <span className="font-semibold">{business.name}</span> to confirm
         <input className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring" value={typed} onChange={(e) => setTyped(e.target.value)} />
@@ -82,7 +108,7 @@ function DeleteData({ workspace }: { workspace: Workspace }) {
         disabled={!matches || busy}
         className="mt-4 rounded-md bg-destructive px-5 py-2.5 text-sm font-medium text-destructive-foreground hover:bg-destructive/90 disabled:opacity-50"
       >
-        {busy ? "Deleting…" : "Delete my data"}
+        {busy ? "Deleting…" : whole ? "Delete my data and account" : "Delete my data"}
       </button>
     </div>
   );

@@ -65,3 +65,10 @@ export function plansForAccount<T extends Pick<Plan, "id">>(plans: T[], accountT
 export function accountTypeLabel(accountType: string | null | undefined): string {
   return accountType === "personal" ? "Student / freelancer account" : "Business account";
 }
+
+/** Message when the login could not be removed (the data is already gone by then). */
+export function accountDeleteError(e: { code?: string; message?: string }): string {
+  if (e.code === "PGRST202" || /could not find the function/i.test(e.message ?? ""))
+    return "Your data was deleted, but removing the login isn't switched on yet. Please contact us to remove your login.";
+  return `Your data was deleted, but we couldn't remove your login: ${e.message ?? "unknown error"}. Please try again.`;
+}
