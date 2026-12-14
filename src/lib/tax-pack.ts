@@ -40,7 +40,12 @@ export function htmlToText(html: string): string {
     if (BLOCK.has(tag)) out += "\n";
   };
   walk(doc.body);
-  return out.split("\n").map((l) => l.trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return out
+    .split("\n").map((l) => l.trim()).join("\n")
+    .replace(/•\s*\n+/g, "• ") // text inside a list item sits on the bullet's line
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/\n\n(?=• )/g, "\n") // keep a list tight: no blank line before each bullet
+    .trim();
 }
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

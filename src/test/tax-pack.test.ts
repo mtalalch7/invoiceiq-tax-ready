@@ -45,6 +45,8 @@ describe("filer note", () => {
     expect(text).toContain("Summary");
     expect(text).toContain("• DEMO BANK missing Jul");
     expect(text).not.toContain("alert");
+    const list = htmlToText("<p>Money in</p><ul><li><p>Salary: 10</p></li><li><p>Profit: 2</p></li></ul>");
+    expect(list).toBe("Money in\n• Salary: 10\n• Profit: 2");
   });
 
   it("escapes the edited text when sending", () => {

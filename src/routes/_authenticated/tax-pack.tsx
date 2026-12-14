@@ -140,7 +140,7 @@ function Checklist({ ty, data, today }: { ty: number; data: Awaited<ReturnType<t
           {review === 0 ? "Nothing waiting for review" : <>{review} {review === 1 ? "item needs" : "items need"} review. <Link to="/review" className="font-medium text-primary underline">Review now</Link></>}
         </Item>
         <Item ok={included.length + billsIncluded.length > 0}>
-          {included.length} bank transactions and {billsIncluded.length} bills included{taxDeducted ? `; tax deducted ${formatPkr(taxDeducted)}` : ""}
+          {included.length} bank {included.length === 1 ? "transaction" : "transactions"} and {billsIncluded.length} {billsIncluded.length === 1 ? "bill" : "bills"} included{taxDeducted ? `; tax deducted ${formatPkr(taxDeducted)}` : ""}
         </Item>
       </ul>
     </section>
