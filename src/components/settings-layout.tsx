@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { useWorkspace, type Workspace } from "@/lib/workspace";
+import { useTourHighlight } from "@/components/welcome-tour";
 import { OWNER_ONLY_MESSAGE, isOwner } from "@/lib/settings";
 
 const tabClass = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
@@ -25,6 +26,7 @@ export function SettingsLayout({
 }) {
   const q = useWorkspace();
   const owner = isOwner(q.data?.membership.role);
+  const hl = useTourHighlight();
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -36,9 +38,9 @@ export function SettingsLayout({
 
         {q.data && (
           <nav className="mt-6 flex flex-wrap gap-1 border-b border-border pb-3" aria-label="Settings">
-            {owner && <Link to="/settings/plan" className={tabClass} activeProps={{ className: activeTabClass }}>Plan</Link>}
-            {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" className={tabClass} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
-            {owner && <Link to="/settings/team" className={tabClass} activeProps={{ className: activeTabClass }}>Team</Link>}
+            {owner && <Link to="/settings/plan" className={tabClass + hl("Plan")} activeProps={{ className: activeTabClass }}>Plan</Link>}
+            {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" className={tabClass + hl("Bank emails")} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
+            {owner && <Link to="/settings/team" className={tabClass + hl("Team")} activeProps={{ className: activeTabClass }}>Team</Link>}
             {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete my data</Link>}
           </nav>
         )}

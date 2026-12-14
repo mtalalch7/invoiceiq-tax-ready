@@ -28,7 +28,7 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{student ? `Hi ${business.name}` : business.name}</h1>
         </div>
         <div className="flex items-center gap-4">
-          <WelcomeTour accountType={student ? "personal" : "business"} owner={isOwner(membership.role)} />
+          <WelcomeTour />
           <Link to="/upload" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             <Upload className="h-4 w-4" aria-hidden /> Upload a bill
           </Link>

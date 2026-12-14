@@ -1,71 +1,94 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { markTourSeen, shouldOfferTour, tourSteps } from "@/lib/tour";
+import { useWorkspace } from "@/lib/workspace";
+import { markTourSeen, setTourStep, shouldOfferTour, tourSteps, useTourStep } from "@/lib/tour";
 
-type Props = { accountType: "business" | "personal"; owner: boolean };
+const btn = "rounded-md px-4 py-2 text-sm font-medium";
 
-/** Offers new accounts a short tour; "Take the tour" on Home opens it again any time. */
-export function WelcomeTour({ accountType, owner }: Props) {
-  const [open, setOpen] = useState(false);
-  const [step, setStep] = useState(-1); // -1 = the "want a tour?" question
-  const steps = tourSteps(accountType, owner);
+/** Home: the "want a tour?" question after sign-up, plus a link to start the tour again. */
+export function WelcomeTour() {
+  const [offer, setOffer] = useState(false);
+  useEffect(() => { if (shouldOfferTour()) setOffer(true); }, []);
 
-  useEffect(() => {
-    if (shouldOfferTour()) { setStep(-1); setOpen(true); }
-  }, []);
-
-  function close() { markTourSeen(); setOpen(false); }
-  function start() { setStep(0); setOpen(true); }
-
-  const current = step >= 0 ? steps[step] : null;
-  const last = step === steps.length - 1;
-  const btn = "rounded-md px-4 py-2 text-sm font-medium";
+  function decline() { markTourSeen(); setOffer(false); }
+  function start() { setOffer(false); setTourStep(0); }
 
   return (
     <>
-      <button type="button" onClick={start} className="text-sm font-medium text-primary hover:underline">
-        Take the tour
-      </button>
-      <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
+      <button type="button" onClick={start} className="text-sm font-medium text-primary hover:underline">Take the tour</button>
+      <Dialog open={offer} onOpenChange={(o) => { if (!o) decline(); }}>
         <DialogContent className="sm:max-w-md">
-          {!current ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Welcome to InvoiceIQ</DialogTitle>
-                <DialogDescription>Want a one-minute tour of where things are?</DialogDescription>
-              </DialogHeader>
-              <DialogFooter className="gap-2">
-                <button type="button" onClick={close} className={`${btn} border border-border hover:bg-muted`}>Dive right in</button>
-                <button type="button" onClick={() => setStep(0)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Yes, show me</button>
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle>{current.title}</DialogTitle>
-                <DialogDescription>{current.body}</DialogDescription>
-              </DialogHeader>
-              <p className="text-sm">
-                Find it here: <span className="font-medium">{current.where}</span>{" "}
-                <Link to={current.to} onClick={close} className="text-primary hover:underline">(go there now)</Link>
-              </p>
-              <p className="text-xs text-muted-foreground">Step {step + 1} of {steps.length}</p>
-              <DialogFooter className="gap-2">
-                {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
-                {last ? (
-                  owner
-                    ? <Link to="/settings/plan" onClick={close} className={`${btn} bg-primary text-center text-primary-foreground hover:bg-primary/90`}>See plans</Link>
-                    : <button type="button" onClick={close} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Done</button>
-                ) : (
-                  <button type="button" onClick={() => setStep(step + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next</button>
-                )}
-              </DialogFooter>
-              {last && owner && <button type="button" onClick={close} className="text-sm text-muted-foreground hover:underline">Maybe later</button>}
-            </>
-          )}
+          <DialogHeader>
+            <DialogTitle>Welcome to InvoiceIQ</DialogTitle>
+            <DialogDescription>Want us to walk you through the site? It takes about a minute, page by page.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <button type="button" onClick={decline} className={`${btn} border border-border hover:bg-muted`}>Dive right in</button>
+            <button type="button" onClick={start} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Yes, show me around</button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+/** Floating guide shown on every signed-in page while the tour runs; Next moves to the next page. */
+export function TourGuide() {
+  const step = useTourStep();
+  const ws = useWorkspace();
+  const navigate = useNavigate();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  if (step === null || !ws.data) return null;
+
+  const steps = tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role);
+  const current = steps[Math.min(step, steps.length - 1)];
+  if (!current) return null;
+  const last = step >= steps.length - 1;
+  const here = pathname === current.path;
+
+  function go(i: number) {
+    const target = steps[i];
+    if (!target) return;
+    setTourStep(i);
+    navigate({ to: target.path });
+  }
+
+  return (
+    <div role="dialog" aria-label="Site tour" className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border-2 border-primary bg-card p-5 shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xs font-medium text-primary">Tour · step {Math.min(step, steps.length - 1) + 1} of {steps.length}</p>
+        <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+      </div>
+      <h2 className="mt-1 text-lg font-semibold">{current.title}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{current.body}</p>
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <button type="button" onClick={() => markTourSeen()} className="text-sm text-muted-foreground hover:underline">End tour</button>
+        <div className="flex gap-2">
+          {!here ? (
+            <button type="button" onClick={() => go(step)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Back to the tour</button>
+          ) : (
+            <>
+              {step > 0 && <button type="button" onClick={() => go(step - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
+              {last
+                ? <button type="button" onClick={() => markTourSeen()} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
+                : <button type="button" onClick={() => go(step + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next: {steps[step + 1]?.nav ?? "Home"}</button>}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Extra classes for a menu item the tour is pointing at. */
+export function useTourHighlight() {
+  const step = useTourStep();
+  const ws = useWorkspace();
+  if (step === null || !ws.data) return (_label: string) => "";
+  const steps = tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role);
+  const cur = steps[Math.min(step, steps.length - 1)];
+  return (label: string) =>
+    label === cur?.nav || (label === "Settings" && cur?.path.startsWith("/settings")) ? " ring-2 ring-primary ring-offset-2" : "";
 }

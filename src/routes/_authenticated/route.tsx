@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
+import { TourGuide } from "@/components/welcome-tour";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -7,5 +8,10 @@ export const Route = createFileRoute("/_authenticated")({
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
   },
-  component: () => <Outlet />,
+  component: () => (
+    <>
+      <Outlet />
+      <TourGuide />
+    </>
+  ),
 });

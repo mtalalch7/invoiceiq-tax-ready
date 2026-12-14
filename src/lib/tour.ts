@@ -1,65 +1,112 @@
-/** Welcome tour shown once to a brand-new account, right after onboarding. */
+/**
+ * Guided tour: walks a new account through the real pages, one step per page.
+ * State lives in localStorage so it survives page changes and refreshes.
+ */
+import { useSyncExternalStore } from "react";
 
-export type TourStep = { title: string; body: string; where: string; to: string };
+export type TourStep = {
+  path: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings/bank-emails" | "/settings/team" | "/settings/plan";
+  /** Which menu item to highlight (matches the label in the header or settings tabs). */
+  nav: string | null;
+  title: string;
+  body: string;
+};
 
+/** "offer" = ask after onboarding; a number = on that step; "seen" = finished or skipped. */
 export const TOUR_KEY = "invoiceiq-tour";
+const EVENT = "invoiceiq-tour-change";
 
-/** Remember that a new account should be offered the tour (set when onboarding finishes). */
-export function markTourOffer(storage: Pick<Storage, "setItem"> = localStorage) {
-  storage.setItem(TOUR_KEY, "offer");
+type KV = Pick<Storage, "getItem" | "setItem">;
+function store(): KV | null {
+  return typeof window === "undefined" ? null : window.localStorage;
+}
+function write(value: string, s: KV | null = store()) {
+  s?.setItem(TOUR_KEY, value);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(EVENT));
 }
 
-export function shouldOfferTour(storage: Pick<Storage, "getItem"> = localStorage) {
-  return storage.getItem(TOUR_KEY) === "offer";
+export function markTourOffer(s: KV | null = store()) { write("offer", s); }
+export function markTourSeen(s: KV | null = store()) { write("seen", s); }
+export function setTourStep(step: number, s: KV | null = store()) { write(String(step), s); }
+export function shouldOfferTour(s: KV | null = store()) { return s?.getItem(TOUR_KEY) === "offer"; }
+
+/** The step the tour is on, or null when no tour is running. */
+export function tourStep(s: KV | null = store()): number | null {
+  const v = s?.getItem(TOUR_KEY);
+  if (!v || !/^\d+$/.test(v)) return null;
+  return Number(v);
 }
 
-export function markTourSeen(storage: Pick<Storage, "setItem"> = localStorage) {
-  storage.setItem(TOUR_KEY, "seen");
+function subscribe(cb: () => void) {
+  window.addEventListener(EVENT, cb);
+  window.addEventListener("storage", cb);
+  return () => { window.removeEventListener(EVENT, cb); window.removeEventListener("storage", cb); };
 }
 
-export function tourSteps(accountType: "business" | "personal", owner: boolean): TourStep[] {
+/** Current tour step (re-renders when it changes). */
+export function useTourStep(): number | null {
+  return useSyncExternalStore(subscribe, () => tourStep(), () => null);
+}
+
+export function tourSteps(accountType: "business" | "personal", role: string | null | undefined): TourStep[] {
   const student = accountType === "personal";
+  const owner = role === "owner";
+  const filer = role === "tax_filer";
+  const plan = student ? "Student" : "Pro";
   const steps: TourStep[] = [
     {
-      title: "1. Upload a bill",
-      body: "Click Upload a bill on Home (or Upload in the menu). Take a photo of a bill or receipt, or pick a PDF. We read the shop, date and amount for you.",
-      where: "Upload",
-      to: "/upload",
-    },
-    {
-      title: "2. Check it in Review",
-      body: "If we weren't sure about something, the bill waits in Review. Fix anything wrong and press Confirm.",
-      where: "Review",
-      to: "/review",
-    },
-    {
-      title: "3. See your records",
-      body: "Records lists every bill and bank payment. You can search them and download an Excel file.",
-      where: "Records",
-      to: "/records",
-    },
-    {
-      title: "4. Add your bank",
-      body: "In Settings, open Bank emails. Forward your bank's alert emails and statements to your own InvoiceIQ address and we add them for you.",
-      where: "Settings › Bank emails",
-      to: "/settings/bank-emails",
-    },
-    {
-      title: student ? "5. Ask and plan" : "5. Ask, Insights and Tax pack",
+      path: "/app", nav: null, title: "This is Home",
       body: student
-        ? "Back on Home you can set a savings goal and ask questions like \"what bills are due this week?\". Insights shows where your money goes."
-        : "On Home you can ask questions like \"what bills are due this week?\". Insights shows where money goes, and Tax pack sends your year to your tax filer.",
-      where: student ? "Home and Insights" : "Insights and Tax pack",
-      to: student ? "/insights" : "/tax-pack",
+        ? "Home shows what you spent this month, bills due soon, how long your money lasts until your next allowance, and your savings goals. Further down you can ask questions about your money."
+        : "Home shows bills waiting for review, what you spent this month, bills due soon and whether your cash covers them. Further down you can ask questions about your money.",
+    },
+    {
+      path: "/upload", nav: "Upload", title: "Upload a bill",
+      body: "Take a photo of a bill or receipt, or choose a PDF, then press Upload. We read the shop, date, amount and due date for you. Try it now if you have one.",
+    },
+    {
+      path: "/review", nav: "Review", title: "Check anything we weren't sure about",
+      body: "If a bill looks unclear or might be a duplicate, it waits here. Fix anything wrong and press Confirm, or Reject it.",
+    },
+    {
+      path: "/records", nav: "Records", title: "All your records",
+      body: "Every confirmed bill and bank payment is listed here. Search or filter them, and download everything as an Excel file.",
+    },
+    {
+      path: "/insights", nav: "Insights", title: "See where your money goes",
+      body: "Charts of spending by month and by category, your biggest shops, and payments that repeat every month.",
+    },
+    {
+      path: "/statements", nav: "Statements", title: "Bank statements",
+      body: "Upload your bank's PDF statements here. The grid shows which months you have and which are missing for the tax year.",
+    },
+    {
+      path: "/tax-pack", nav: "Tax pack", title: "Send your year to a tax filer",
+      body: "When the tax year ends, check that nothing is missing, then send your tax filer an Excel file with a short note we write for you.",
     },
   ];
-  steps.push({
-    title: student ? "6. Get the Student plan" : "6. Upgrade to Pro",
-    body: owner
-      ? `You start on Free. To read more bills and unlock bank emails, go to Settings, then Plan, and pick ${student ? "Student" : "Pro"}.`
-      : "Only the account owner can change the plan, in Settings › Plan.",
-    where: "Settings › Plan",
-    to: "/settings/plan",
-  });
+  if (!filer) {
+    steps.push({
+      path: "/settings/bank-emails", nav: "Bank emails", title: "Add your bank emails",
+      body: "Forward your bank's alert emails and statements to your own InvoiceIQ address shown here, and we add the payments for you. Follow the steps on this page.",
+    });
+  }
+  if (owner && !student) {
+    steps.push({
+      path: "/settings/team", nav: "Team", title: "Invite your team",
+      body: "Invite your accountant or tax filer by email. They see your records without using your login.",
+    });
+  }
+  if (owner) {
+    steps.push({
+      path: "/settings/plan", nav: "Plan", title: `Upgrade to ${plan}`,
+      body: `You start on Free. Choose ${plan} here when you need more bill reads each month and bank emails. You can switch back any time.`,
+    });
+  } else {
+    steps.push({
+      path: "/app", nav: null, title: "That's everything",
+      body: "Only the account owner can change the plan or the team. You're ready to go.",
+    });
+  }
   return steps;
 }

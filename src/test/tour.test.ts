@@ -1,25 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { markTourOffer, markTourSeen, shouldOfferTour, tourSteps } from "@/lib/tour";
+import { markTourOffer, markTourSeen, setTourStep, shouldOfferTour, tourStep, tourSteps } from "@/lib/tour";
 
 function memory() {
   const m = new Map<string, string>();
   return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
 }
 
-describe("welcome tour", () => {
-  it("is offered once after onboarding, then never again", () => {
+describe("guided tour", () => {
+  it("is offered after onboarding, runs step by step, and stops when ended", () => {
     const s = memory();
     expect(shouldOfferTour(s)).toBe(false);
     markTourOffer(s);
     expect(shouldOfferTour(s)).toBe(true);
-    markTourSeen(s);
+    expect(tourStep(s)).toBeNull();
+    setTourStep(3, s);
+    expect(tourStep(s)).toBe(3);
     expect(shouldOfferTour(s)).toBe(false);
+    markTourSeen(s);
+    expect(tourStep(s)).toBeNull();
   });
 
-  it("ends on the right plan for each account type", () => {
-    expect(tourSteps("business", true).at(-1)?.body).toContain("Pro");
-    expect(tourSteps("personal", true).at(-1)?.body).toContain("Student");
-    expect(tourSteps("business", false).at(-1)?.body).toContain("Only the account owner");
-    expect(tourSteps("business", true).at(-1)?.to).toBe("/settings/plan");
+  it("visits every page and ends on the right plan", () => {
+    const biz = tourSteps("business", "owner");
+    expect(biz.map((x) => x.path)).toEqual([
+      "/app", "/upload", "/review", "/records", "/insights", "/statements", "/tax-pack",
+      "/settings/bank-emails", "/settings/team", "/settings/plan",
+    ]);
+    expect(biz.at(-1)?.title).toBe("Upgrade to Pro");
+    const student = tourSteps("personal", "owner");
+    expect(student.at(-1)?.title).toBe("Upgrade to Student");
+    expect(student.some((x) => x.path === "/settings/team")).toBe(false);
+  });
+
+  it("skips owner-only settings for other roles", () => {
+    const filer = tourSteps("business", "tax_filer").map((x) => x.path);
+    expect(filer).not.toContain("/settings/plan");
+    expect(filer).not.toContain("/settings/bank-emails");
   });
 });
