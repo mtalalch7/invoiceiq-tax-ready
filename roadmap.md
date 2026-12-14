@@ -8,3 +8,6 @@
 - [x] Settings: Plan (test-mode upgrades + usage), Team (invite accountant/tax filer, remove), Delete my data; owner-only with "Only the owner can see this" for others.
 - [x] Admin page at /admin for users in admins (accounts, AI runs, cost, failed runs).
 - [x] Upload shows the reading service's own message for 401/402/422 without Retry; generic message + Retry only for other errors.
+- [x] Home by account type: business (due soon, needs review, month spend, reads, 14-day cash check) and student (runway to allowance, budget by category, goals, repeating payments).
+- [x] Insights page from real data only (monthly spend by category filter, top payees, income by source); upload prompt when empty.
+- [x] Ask panel on Home and Insights via same-origin /api/ask → n8n /webhook/ask.

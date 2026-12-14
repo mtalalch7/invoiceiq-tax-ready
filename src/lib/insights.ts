@@ -1,0 +1,189 @@
+/** Pure helpers for the Home and Insights pages. Dates are "YYYY-MM-DD" strings in local time. */
+
+export type HomeTxn = {
+  id: string; txn_date: string; direction: string; amount: number; category: string | null;
+  counterparty: string | null; description: string | null; status: string; bill_id: string | null;
+};
+export type HomeBill = {
+  id: string; vendor: string | null; bill_date: string | null; due_date: string | null;
+  total: number | null; category: string | null; status: string;
+};
+export type Goal = { id: string; name: string; target: number; saved: number; target_date: string | null };
+
+export function isoDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+export function parseDate(s: string): Date {
+  const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+  return new Date(y!, (m ?? 1) - 1, d ?? 1);
+}
+export function addDays(d: Date, n: number): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+}
+export function monthKey(s: string): string {
+  return s.slice(0, 7);
+}
+export function monthLabel(key: string): string {
+  return parseDate(`${key}-01`).toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
+}
+export function niceDate(s: string): string {
+  return parseDate(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+const confirmedOut = (t: HomeTxn) => t.status === "confirmed" && t.direction === "out";
+const confirmedIn = (t: HomeTxn) => t.status === "confirmed" && t.direction === "in";
+const billCounts = (b: HomeBill) => b.status === "unpaid" || b.status === "paid";
+
+/** Unpaid bills due within `days` (overdue ones included), soonest first. */
+export function dueSoon(bills: HomeBill[], today: Date, days = 7): HomeBill[] {
+  const limit = isoDate(addDays(today, days));
+  return bills
+    .filter((b) => b.status === "unpaid" && b.due_date && b.due_date <= limit)
+    .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
+}
+
+/** Money out in a month: confirmed outgoing transactions plus bills not already linked to a transaction. */
+export function spendInMonth(txns: HomeTxn[], bills: HomeBill[], month: string): number {
+  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const t = txns.filter((x) => confirmedOut(x) && monthKey(x.txn_date) === month).reduce((s, x) => s + Number(x.amount), 0);
+  const b = bills
+    .filter((x) => billCounts(x) && x.bill_date && monthKey(x.bill_date) === month && !linked.has(x.id))
+    .reduce((s, x) => s + Number(x.total ?? 0), 0);
+  return t + b;
+}
+
+export type Runway =
+  | { kind: "no_balance" }
+  | { kind: "covered"; due: number; count: number }
+  | { kind: "short"; shortBy: number; date: string };
+
+/** Business cash runway: does the entered balance cover unpaid bills due in the next `days`? */
+export function cashRunway(balance: number | null, bills: HomeBill[], today: Date, days = 14): Runway {
+  if (balance == null) return { kind: "no_balance" };
+  const due = dueSoon(bills, today, days);
+  let left = Number(balance);
+  for (const b of due) {
+    left -= Number(b.total ?? 0);
+    if (left < 0) {
+      const when = b.due_date! < isoDate(today) ? isoDate(today) : b.due_date!;
+      const total = due.reduce((s, x) => s + Number(x.total ?? 0), 0);
+      return { kind: "short", shortBy: total - Number(balance), date: when };
+    }
+  }
+  return { kind: "covered", due: due.reduce((s, x) => s + Number(x.total ?? 0), 0), count: due.length };
+}
+
+/** Next date (today or later) that falls on the allowance day, clamped to the month's last day. */
+export function nextAllowance(today: Date, day: number | null): Date | null {
+  if (!day) return null;
+  for (let i = 0; i < 2; i++) {
+    const y = today.getFullYear();
+    const m = today.getMonth() + i;
+    const last = new Date(y, m + 1, 0).getDate();
+    const d = new Date(y, m, Math.min(day, last));
+    if (isoDate(d) >= isoDate(today)) return d;
+  }
+  return null;
+}
+
+export type StudentRunway =
+  | { kind: "no_balance" }
+  | { kind: "no_spend" }
+  | { kind: "lasts"; until: string; perDay: number; beforeAllowance: boolean | null; allowance: string | null };
+
+/** Student runway: balance ÷ average daily spend over the last 30 days. */
+export function studentRunway(balance: number | null, txns: HomeTxn[], bills: HomeBill[], today: Date, allowanceDay: number | null): StudentRunway {
+  if (balance == null) return { kind: "no_balance" };
+  const from = isoDate(addDays(today, -30));
+  const to = isoDate(today);
+  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const spent =
+    txns.filter((t) => confirmedOut(t) && t.txn_date > from && t.txn_date <= to).reduce((s, t) => s + Number(t.amount), 0) +
+    bills.filter((b) => billCounts(b) && b.bill_date && b.bill_date > from && b.bill_date <= to && !linked.has(b.id)).reduce((s, b) => s + Number(b.total ?? 0), 0);
+  if (spent <= 0) return { kind: "no_spend" };
+  const perDay = spent / 30;
+  const until = addDays(today, Math.floor(Number(balance) / perDay));
+  const allowance = nextAllowance(today, allowanceDay);
+  return {
+    kind: "lasts",
+    until: isoDate(until),
+    perDay,
+    allowance: allowance ? isoDate(allowance) : null,
+    beforeAllowance: allowance ? until < allowance : null,
+  };
+}
+
+/** Spend per category in a month, largest first. */
+export function spendByCategory(txns: HomeTxn[], bills: HomeBill[], month: string) {
+  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const totals = new Map<string, number>();
+  const add = (cat: string | null, n: number) => totals.set(cat || "Other", (totals.get(cat || "Other") ?? 0) + n);
+  txns.filter((t) => confirmedOut(t) && monthKey(t.txn_date) === month).forEach((t) => add(t.category, Number(t.amount)));
+  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month && !linked.has(b.id)).forEach((b) => add(b.category, Number(b.total ?? 0)));
+  return [...totals.entries()].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
+}
+
+/** Monthly amount still needed to reach a goal by its date (at least one month). */
+export function goalMonthlyNeed(goal: Goal, today: Date): number | null {
+  const left = Number(goal.target) - Number(goal.saved);
+  if (left <= 0) return 0;
+  if (!goal.target_date) return null;
+  const end = parseDate(goal.target_date);
+  const months = Math.max(1, (end.getFullYear() - today.getFullYear()) * 12 + end.getMonth() - today.getMonth());
+  return Math.ceil(left / months);
+}
+
+/** Payments to the same payee in each of the last 3 months with similar amounts (within 20%). */
+export function recurringPayments(txns: HomeTxn[], today: Date) {
+  const months = [0, 1, 2].map((i) => isoDate(new Date(today.getFullYear(), today.getMonth() - i, 1)).slice(0, 7));
+  const byPayee = new Map<string, HomeTxn[]>();
+  for (const t of txns) {
+    if (!confirmedOut(t) || !months.includes(monthKey(t.txn_date))) continue;
+    const name = (t.counterparty || t.description || "").trim();
+    if (!name) continue;
+    const key = name.toLowerCase();
+    byPayee.set(key, [...(byPayee.get(key) ?? []), t]);
+  }
+  const out: { name: string; amount: number }[] = [];
+  for (const list of byPayee.values()) {
+    if (new Set(list.map((t) => monthKey(t.txn_date))).size < 3) continue;
+    const amounts = list.map((t) => Number(t.amount)).sort((a, b) => a - b);
+    const mid = amounts[Math.floor(amounts.length / 2)]!;
+    if (amounts.every((a) => Math.abs(a - mid) <= mid * 0.2)) {
+      out.push({ name: (list[0]!.counterparty || list[0]!.description)!.trim(), amount: mid });
+    }
+  }
+  return out.sort((a, b) => b.amount - a.amount);
+}
+
+/** Last `count` month keys, oldest first. */
+export function lastMonths(today: Date, count: number): string[] {
+  return Array.from({ length: count }, (_, i) => isoDate(new Date(today.getFullYear(), today.getMonth() - (count - 1 - i), 1)).slice(0, 7));
+}
+
+export function spendByMonth(txns: HomeTxn[], bills: HomeBill[], today: Date, count = 6, category?: string) {
+  return lastMonths(today, count).map((m) => {
+    const rows = spendByCategory(txns, bills, m);
+    const total = category ? rows.find((r) => r.category === category)?.total ?? 0 : rows.reduce((s, r) => s + r.total, 0);
+    return { month: m, label: monthLabel(m), total };
+  });
+}
+
+export function topCounterparties(txns: HomeTxn[], bills: HomeBill[], limit = 5) {
+  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const totals = new Map<string, number>();
+  const add = (n: string | null, v: number) => { const k = (n || "").trim(); if (k) totals.set(k, (totals.get(k) ?? 0) + v); };
+  txns.filter(confirmedOut).forEach((t) => add(t.counterparty || t.description, Number(t.amount)));
+  bills.filter((b) => billCounts(b) && !linked.has(b.id)).forEach((b) => add(b.vendor, Number(b.total ?? 0)));
+  return [...totals.entries()].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, limit);
+}
+
+export function incomeBySource(txns: HomeTxn[]) {
+  const totals = new Map<string, number>();
+  txns.filter(confirmedIn).forEach((t) => {
+    const k = t.category || t.counterparty || "Other";
+    totals.set(k, (totals.get(k) ?? 0) + Number(t.amount));
+  });
+  return [...totals.entries()].map(([source, total]) => ({ source, total })).sort((a, b) => b.total - a.total);
+}
+

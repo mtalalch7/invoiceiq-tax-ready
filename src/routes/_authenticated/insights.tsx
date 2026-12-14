@@ -1,0 +1,141 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Upload } from "lucide-react";
+import { WorkspaceHeader } from "@/components/workspace-header";
+import { AskPanel } from "@/components/ask-panel";
+import { useWorkspace } from "@/lib/workspace";
+import { loadHomeData } from "@/lib/home-data";
+import { formatPkr } from "@/lib/settings";
+import { incomeBySource, isoDate, spendByCategory, spendByMonth, topCounterparties, lastMonths } from "@/lib/insights";
+
+export const Route = createFileRoute("/_authenticated/insights")({
+  head: () => ({
+    meta: [
+      { title: "Insights — InvoiceIQ" },
+      { name: "description", content: "Where your money goes, from your own records." },
+      { property: "og:title", content: "Insights — InvoiceIQ" },
+      { property: "og:description", content: "Where your money goes, from your own records." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: InsightsPage,
+});
+
+const card = "rounded-2xl border border-border bg-card p-5";
+
+function InsightsPage() {
+  const w = useWorkspace();
+  const biz = w.data?.business;
+  const q = useQuery({ queryKey: ["home", biz?.id], queryFn: () => loadHomeData(biz!.id, biz!.plan), enabled: Boolean(biz) });
+  const [category, setCategory] = useState("");
+  const today = new Date();
+
+  const view = useMemo(() => {
+    if (!q.data) return null;
+    const { txns, bills } = q.data;
+    const months = lastMonths(today, 6);
+    const categories = [...new Set(months.flatMap((m) => spendByCategory(txns, bills, m).map((c) => c.category)))].sort();
+    return {
+      categories,
+      monthly: spendByMonth(txns, bills, today, 6, category || undefined),
+      payees: topCounterparties(txns, bills, 6),
+      income: incomeBySource(txns).slice(0, 6),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data, category]);
+
+  const hasData = view && (view.monthly.some((m) => m.total > 0) || view.payees.length > 0 || view.income.length > 0);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-5xl space-y-5 px-4 pb-16 pt-8 sm:px-5">
+        <div>
+          <p className="text-sm font-medium text-primary">Insights</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Where your money goes</h1>
+          <p className="mt-2 text-muted-foreground">Built only from bills and bank records you've confirmed.</p>
+        </div>
+
+        {w.isPending || q.isPending ? (
+          <div className="h-72 animate-pulse rounded-2xl bg-muted" aria-label="Loading" />
+        ) : w.isError || q.isError ? (
+          <p className="rounded-xl border border-destructive p-5 text-destructive">We couldn't load your records. Please refresh.</p>
+        ) : !w.data ? (
+          <div className={card}><p>Set up your account first.</p><Link to="/app" className="mt-4 inline-block rounded-md bg-primary px-4 py-2.5 font-medium text-primary-foreground">Finish setup</Link></div>
+        ) : !hasData ? (
+          <div className={`${card} text-center`}>
+            <h2 className="text-lg font-semibold">No numbers to show yet</h2>
+            <p className="mt-2 text-sm text-muted-foreground">Upload a few bills or forward your bank emails, confirm them, and your charts appear here.</p>
+            <Link to="/upload" className="mt-5 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground"><Upload className="h-4 w-4" aria-hidden />Upload a bill</Link>
+          </div>
+        ) : (
+          <>
+            <section className={card}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-semibold">Spending by month</h2>
+                <label className="flex items-center gap-2 text-sm text-muted-foreground">Category
+                  <select className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground" value={category} onChange={(e) => setCategory(e.target.value)}>
+                    <option value="">All categories</option>
+                    {view!.categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="mt-4 h-64" role="img" aria-label={`Spending by month${category ? ` on ${category}` : ""}: ${view!.monthly.map((m) => `${m.label} ${formatPkr(m.total)}`).join(", ")}`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={view!.monthly} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+                    <YAxis tickLine={false} axisLine={false} width={64} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+                    <Tooltip
+                      cursor={{ fill: "var(--muted)" }}
+                      formatter={(v: number) => [formatPkr(v), category || "Spent"]}
+                      contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)", fontSize: 12 }}
+                    />
+                    <Bar dataKey="total" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={40} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
+                <table className="mt-2 w-full max-w-sm"><tbody>
+                  {view!.monthly.map((m) => <tr key={m.month}><td className="py-1">{m.label}</td><td className="py-1 text-right">{formatPkr(m.total)}</td></tr>)}
+                </tbody></table>
+              </details>
+            </section>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <BarList title="Who you pay most" rows={view!.payees.map((p) => ({ name: p.name, total: p.total }))} empty="No payments yet." />
+              <BarList title="Money in, by source" rows={view!.income.map((i) => ({ name: i.source, total: i.total }))} empty="No money in recorded yet." />
+            </div>
+            <p className="text-xs text-muted-foreground">Figures up to {isoDate(today)}.</p>
+          </>
+        )}
+
+        {w.data && w.data.membership.role !== "tax_filer" && <AskPanel />}
+      </main>
+    </div>
+  );
+}
+
+function BarList({ title, rows, empty }: { title: string; rows: { name: string; total: number }[]; empty: string }) {
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  return (
+    <section className={card}>
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {rows.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">{empty}</p> : (
+        <ul className="mt-3 space-y-2.5 text-sm">
+          {rows.map((r) => (
+            <li key={r.name} title={`${r.name}: ${formatPkr(r.total)}`}>
+              <div className="flex justify-between gap-3"><span className="truncate">{r.name}</span><span className="shrink-0 font-medium">{formatPkr(r.total)}</span></div>
+              <div className="mt-1 h-2 rounded-full bg-muted"><div className="h-full rounded-full bg-chart-1" style={{ width: `${Math.max(2, (r.total / max) * 100)}%` }} /></div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

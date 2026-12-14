@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { BUSINESS_TYPES, INCOME_SOURCES, validateStudent } from "@/lib/onboarding";
-import { loadMembership } from "@/lib/workspace";
+import { loadMembership, useWorkspace } from "@/lib/workspace";
+import { HomeDashboard } from "@/components/home-dashboard";
 import { WorkspaceHeader } from "@/components/workspace-header";
 
 export const Route = createFileRoute("/_authenticated/app")({
@@ -28,14 +29,21 @@ function AppHome() {
   return (
     <div className="min-h-screen bg-background font-sans">
       <WorkspaceHeader />
-      <main className="mx-auto max-w-xl px-5 pb-16 pt-6">
+      <main className={`mx-auto px-5 pb-16 pt-6 ${q.data ? "max-w-5xl" : "max-w-xl"}`}>
         {q.isPending ? <p className="text-muted-foreground">Loading…</p>
           : q.isError ? <p className="text-destructive">We couldn't load your account. Please refresh.</p>
-          : q.data ? <UploadFirst />
+          : q.data ? <Home />
           : <Onboarding onDone={() => qc.invalidateQueries({ queryKey: ["membership"] })} />}
       </main>
     </div>
   );
+}
+
+function Home() {
+  const w = useWorkspace();
+  if (w.isPending) return <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-label="Loading" />;
+  if (w.isError || !w.data) return <UploadFirst />;
+  return <HomeDashboard workspace={w.data} />;
 }
 
 function UploadFirst() {
