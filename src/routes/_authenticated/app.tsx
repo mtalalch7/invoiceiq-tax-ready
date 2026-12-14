@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { BUSINESS_TYPES, INCOME_SOURCES, validateStudent } from "@/lib/onboarding";
 import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { HomeDashboard } from "@/components/home-dashboard";
+import { markTourOffer } from "@/lib/tour";
 import { WorkspaceHeader } from "@/components/workspace-header";
 
 export const Route = createFileRoute("/_authenticated/app")({
@@ -94,6 +95,7 @@ function Onboarding({ onDone }: { onDone: () => void }) {
       if (e2) { setBusy(false); setError(e2.message); return; }
     }
     setBusy(false);
+    markTourOffer();
     onDone();
   }
 

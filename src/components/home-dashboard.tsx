@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Check, Target, Upload, Wallet } from "lucide-react";
 import { AskPanel } from "@/components/ask-panel";
+import { WelcomeTour } from "@/components/welcome-tour";
 import { supabase } from "@/lib/supabase";
 import { loadHomeData, type HomeData } from "@/lib/home-data";
 import type { Workspace } from "@/lib/workspace";
@@ -26,9 +27,12 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
           <p className="text-sm font-medium text-primary">{student ? "Your money" : "Your business"}</p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{student ? `Hi ${business.name}` : business.name}</h1>
         </div>
-        <Link to="/upload" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-          <Upload className="h-4 w-4" aria-hidden /> Upload a bill
-        </Link>
+        <div className="flex items-center gap-4">
+          <WelcomeTour accountType={student ? "personal" : "business"} owner={isOwner(membership.role)} />
+          <Link to="/upload" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Upload className="h-4 w-4" aria-hidden /> Upload a bill
+          </Link>
+        </div>
       </div>
 
       {q.isPending ? (
