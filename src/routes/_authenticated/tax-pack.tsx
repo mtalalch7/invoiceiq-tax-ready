@@ -128,7 +128,7 @@ function Checklist({ ty, data, today }: { ty: number; data: Awaited<ReturnType<t
       <h2 className="text-lg font-semibold">Is everything ready?</h2>
       <ul className="mt-3 space-y-3 text-sm">
         {gaps.length === 0 ? (
-          <Item ok={false}>No bank statements yet. Forward your bank emails or upload statements on the Bank emails page.</Item>
+          <Item ok={false}>No bank statements yet. Forward your bank emails, or upload statements on the <Link to="/statements" className="font-medium text-primary underline">Statements</Link> page.</Item>
         ) : gaps.map((g) => (
           <Item key={g.label} ok={g.missing.length === 0 && g.locked.length === 0}>
             <span className="font-medium">{g.label}:</span>{" "}

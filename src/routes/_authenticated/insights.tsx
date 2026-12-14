@@ -74,6 +74,12 @@ function InsightsPage() {
           </div>
         ) : (
           <>
+            {view!.monthly.every((m) => m.total === 0) && !category ? (
+              <section className={card}>
+                <h2 className="text-lg font-semibold">Spending by month</h2>
+                <p className="mt-2 text-sm text-muted-foreground">No confirmed spending in the last 6 months, so there is no chart yet. <Link to="/upload" className="font-medium text-primary underline">Upload a recent bill</Link></p>
+              </section>
+            ) : (
             <section className={card}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="text-lg font-semibold">Spending by month</h2>
@@ -106,6 +112,7 @@ function InsightsPage() {
                 </tbody></table>
               </details>
             </section>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <BarList title="Who you pay most" rows={view!.payees.map((p) => ({ name: p.name, total: p.total }))} empty="No payments yet." />
