@@ -52,3 +52,16 @@ export function formatPkr(n: number | null | undefined): string {
   if (n == null) return "—";
   return `Rs ${Number(n).toLocaleString("en-PK", { maximumFractionDigits: 2 })}`;
 }
+
+/**
+ * Plans an account can switch to: set_plan refuses Business Pro for personal (Student)
+ * accounts and the Student plan for business accounts, so we don't offer them.
+ */
+export function plansForAccount<T extends Pick<Plan, "id">>(plans: T[], accountType: string | null | undefined): T[] {
+  const personal = accountType === "personal";
+  return plans.filter((p) => (personal ? !p.id.toLowerCase().includes("pro") : !p.id.toLowerCase().includes("student")));
+}
+
+export function accountTypeLabel(accountType: string | null | undefined): string {
+  return accountType === "personal" ? "Student / freelancer account" : "Business account";
+}

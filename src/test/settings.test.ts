@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitableRoles, isOwner, readsUsedThisMonth, sortPlans, validInviteEmail } from "@/lib/settings";
+import { invitableRoles, plansForAccount, isOwner, readsUsedThisMonth, sortPlans, validInviteEmail } from "@/lib/settings";
 import { FILE_READ_ERROR, readErrorFor } from "@/lib/uploads";
 
 describe("plan settings", () => {
@@ -28,6 +28,12 @@ describe("plan settings", () => {
   it("offers only the roles the plan allows", () => {
     expect(invitableRoles({ invite_roles: [] })).toEqual([]);
     expect(invitableRoles({ invite_roles: ["accountant", "tax_filer"] }).map((r) => r.value)).toEqual(["accountant", "tax_filer"]);
+  });
+
+  it("offers Student to personal accounts and Business Pro to businesses", () => {
+    const plans = [{ id: "free" }, { id: "student" }, { id: "pro" }];
+    expect(plansForAccount(plans, "personal").map((p) => p.id)).toEqual(["free", "student"]);
+    expect(plansForAccount(plans, "business").map((p) => p.id)).toEqual(["free", "pro"]);
   });
 
   it("checks invite emails", () => {

@@ -5,7 +5,7 @@ import { Check } from "lucide-react";
 import { SettingsLayout } from "@/components/settings-layout";
 import { supabase } from "@/lib/supabase";
 import type { Workspace } from "@/lib/workspace";
-import { formatPkr, readsUsedThisMonth, sortPlans, type Plan } from "@/lib/settings";
+import { accountTypeLabel, formatPkr, plansForAccount, readsUsedThisMonth, sortPlans, type Plan } from "@/lib/settings";
 
 export const Route = createFileRoute("/_authenticated/settings/plan")({
   head: () => ({
@@ -44,6 +44,7 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
   const [error, setError] = useState<string | null>(null);
   const { business } = workspace;
   const current = plans.data?.find((p) => p.id === business.plan);
+  const offered = plansForAccount(plans.data ?? [], business.account_type);
   const used = readsUsedThisMonth(business.month_usage, business.usage_month);
 
   const change = useMutation({
@@ -67,6 +68,7 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
       <section className="rounded-2xl border border-border bg-card p-5">
         <p className="text-sm text-muted-foreground">Current plan</p>
         <p className="mt-1 text-xl font-semibold">{current?.label ?? business.plan}</p>
+        <p className="text-sm text-muted-foreground">{accountTypeLabel(business.account_type)}</p>
         <p className="mt-3 text-sm">
           <span className="font-medium">{used} of {limit} reads</span>
           <span className="text-muted-foreground"> used this month</span>
@@ -78,8 +80,8 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
 
       {error && <p className="mt-4 rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-3">
-        {plans.data.map((p) => {
+      <div className={`mt-6 grid gap-4 ${offered.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        {offered.map((p) => {
           const isCurrent = p.id === business.plan;
           const busy = change.isPending && change.variables === p.id;
           return (
