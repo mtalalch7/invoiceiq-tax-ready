@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 
@@ -32,6 +33,7 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,9 +64,21 @@ function AuthPage() {
           <label className="block text-sm font-medium">Email
             <input type="email" autoComplete="email" className={`mt-1 ${input}`} value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
-          <label className="block text-sm font-medium">Password
-            <input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} className={`mt-1 ${input}`} value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium">Password</label>
+            <div className="relative mt-1">
+              <input id="password" type={showPassword ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} className={`${input} pr-11`} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+              </button>
+            </div>
+          </div>
           {error && <p className="text-sm text-destructive">{error}</p>}
           {notice && <p className="rounded-md bg-accent p-3 text-sm text-accent-foreground">{notice}</p>}
           <button disabled={busy} className="w-full rounded-md bg-primary py-2.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
@@ -73,7 +87,7 @@ function AuthPage() {
         </form>
         <p className="mt-5 text-center text-sm text-muted-foreground">
           {mode === "signup" ? "Already have an account? " : "New to InvoiceIQ? "}
-          <button type="button" className="font-medium text-primary" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(null); setNotice(null); }}>
+          <button type="button" className="font-medium text-primary" onClick={() => { setMode(mode === "signup" ? "signin" : "signup"); setError(null); setNotice(null); setShowPassword(false); }}>
             {mode === "signup" ? "Sign in" : "Sign up"}
           </button>
         </p>
