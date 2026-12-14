@@ -11,8 +11,8 @@ import {
   FILE_READ_ERROR,
   billExtension,
   extractionOutcome,
+  readErrorFor,
   validateBillFile,
-  webhookMessage,
 } from "@/lib/uploads";
 
 export const Route = createFileRoute("/_authenticated/upload")({
@@ -39,6 +39,8 @@ type UploadItem = {
   filePath: string | null;
   status: UploadStatus;
   message: string | null;
+  /** False when retrying can't help, e.g. a scanned PDF or a used-up plan. */
+  retry: boolean;
 };
 
 async function getUploadContext(): Promise<{ membership: Membership; accountType: string } | null> {
@@ -66,7 +68,7 @@ function UploadPage() {
   }
 
   async function extractBill(id: string, filePath: string) {
-    updateItem(id, { status: "reading", message: null });
+    updateItem(id, { status: "reading", message: null, retry: true });
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), EXTRACTION_TIMEOUT_MS);
     try {
@@ -84,19 +86,15 @@ function UploadPage() {
       if (text) {
         try { payload = JSON.parse(text); } catch { payload = text; }
       }
-      if (response.status === 402) {
-        updateItem(id, {
-          status: "limit",
-          message: webhookMessage(payload, "You have used all the reads in your plan."),
-        });
+      if (!response.ok) {
+        updateItem(id, readErrorFor(response.status, payload));
         return;
       }
-      if (!response.ok) throw new Error("Extraction failed");
       const outcome = extractionOutcome(payload);
       if (outcome === "failed") throw new Error("Extraction failed");
       updateItem(id, { status: outcome, message: null });
     } catch {
-      updateItem(id, { status: "failed", message: FILE_READ_ERROR });
+      updateItem(id, { status: "failed", message: FILE_READ_ERROR, retry: true });
     } finally {
       window.clearTimeout(timeout);
     }
@@ -113,7 +111,7 @@ function UploadPage() {
       upsert: false,
     });
     if (error) {
-      updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}` });
+      updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}`, retry: false });
       return;
     }
     await extractBill(id, filePath);
@@ -127,10 +125,10 @@ function UploadPage() {
       const id = crypto.randomUUID();
       const validationError = validateBillFile(file);
       if (validationError) {
-        rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError });
+        rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError, retry: false });
       } else {
         accepted.push({
-          item: { id, name: file.name, filePath: null, status: "uploading", message: null },
+          item: { id, name: file.name, filePath: null, status: "uploading", message: null, retry: true },
           file,
         });
       }
@@ -247,13 +245,13 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
           </p>
           {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
-            {item.filePath && (item.status === "failed" || item.status === "limit") && (
+            {item.filePath && item.retry && item.status === "failed" && (
               <button onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden /> Retry
               </button>
             )}
             {item.status === "limit" && (
-              <a href="/#pricing" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Upgrade</a>
+              <Link to="/settings/plan" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Upgrade</Link>
             )}
             {item.status === "needs_review" && (
               <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Review now</Link>

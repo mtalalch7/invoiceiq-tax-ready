@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
+import { loadIsAdmin } from "@/lib/workspace";
 
 const navClass = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
 const activeNavClass = "rounded-md px-3 py-2 text-sm font-medium bg-accent text-accent-foreground";
@@ -8,6 +9,7 @@ const activeNavClass = "rounded-md px-3 py-2 text-sm font-medium bg-accent text-
 export function WorkspaceHeader() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const admin = useQuery({ queryKey: ["is-admin"], queryFn: loadIsAdmin, staleTime: 5 * 60_000 });
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -23,10 +25,12 @@ export function WorkspaceHeader() {
           Invoice<span className="text-primary">IQ</span>
         </Link>
         <div className="flex items-center gap-1 sm:gap-2">
-          <nav className="flex items-center gap-1" aria-label="Workspace">
+          <nav className="flex flex-wrap items-center gap-1" aria-label="Workspace">
             <Link to="/upload" className={navClass} activeProps={{ className: activeNavClass }}>Upload</Link>
             <Link to="/review" className={navClass} activeProps={{ className: activeNavClass }}>Review</Link>
             <Link to="/records" search={{}} className={navClass} activeProps={{ className: activeNavClass }}>Records</Link>
+            <Link to="/settings" className={navClass} activeProps={{ className: activeNavClass }}>Settings</Link>
+            {admin.data && <Link to="/admin" className={navClass} activeProps={{ className: activeNavClass }}>Admin</Link>}
           </nav>
           <button onClick={signOut} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">
             Sign out

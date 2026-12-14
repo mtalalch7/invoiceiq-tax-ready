@@ -73,3 +73,21 @@ export function reviewStatus(
   if (action === "reject") return "rejected";
   return kind === "bill" ? "unpaid" : "confirmed";
 }
+
+export type ReadError = { status: "failed" | "limit"; message: string; retry: boolean };
+
+/**
+ * What to show when the reading service replies with an error status.
+ * 401/403/422 carry a message written for the user (e.g. "This PDF is a scanned picture...")
+ * and retrying won't help, so we show that text with no Retry. 402 means the plan's reads
+ * are used up. Anything else (503, 500, ...) gets the generic message and a Retry button.
+ */
+export function readErrorFor(httpStatus: number, payload: unknown): ReadError {
+  if (httpStatus === 402) {
+    return { status: "limit", message: webhookMessage(payload, "You have used all the reads in your plan."), retry: false };
+  }
+  if (httpStatus === 401 || httpStatus === 403 || httpStatus === 422) {
+    return { status: "failed", message: webhookMessage(payload, FILE_READ_ERROR), retry: false };
+  }
+  return { status: "failed", message: FILE_READ_ERROR, retry: true };
+}

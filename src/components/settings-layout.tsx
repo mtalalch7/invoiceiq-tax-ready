@@ -1,0 +1,73 @@
+import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { Lock } from "lucide-react";
+import { WorkspaceHeader } from "@/components/workspace-header";
+import { useWorkspace, type Workspace } from "@/lib/workspace";
+import { OWNER_ONLY_MESSAGE, isOwner } from "@/lib/settings";
+
+const tabClass = "rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground";
+const activeTabClass = "rounded-md px-3 py-2 text-sm font-medium bg-accent text-accent-foreground";
+
+/**
+ * Shell for every Settings page: header, tabs, loading/error/no-account states and,
+ * for owner-only pages, the "Only the owner can see this" message for other roles.
+ */
+export function SettingsLayout({
+  title,
+  intro,
+  ownerOnly = false,
+  children,
+}: {
+  title: string;
+  intro?: string;
+  ownerOnly?: boolean;
+  children: (workspace: Workspace) => ReactNode;
+}) {
+  const q = useWorkspace();
+  const owner = isOwner(q.data?.membership.role);
+
+  return (
+    <div className="min-h-screen bg-background font-sans text-foreground">
+      <WorkspaceHeader />
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-5">
+        <p className="text-sm font-medium text-primary">Settings</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{title}</h1>
+        {intro && <p className="mt-2 text-muted-foreground">{intro}</p>}
+
+        {q.data && (
+          <nav className="mt-6 flex flex-wrap gap-1 border-b border-border pb-3" aria-label="Settings">
+            {owner && <Link to="/settings/plan" className={tabClass} activeProps={{ className: activeTabClass }}>Plan</Link>}
+            {owner && <Link to="/settings/team" className={tabClass} activeProps={{ className: activeTabClass }}>Team</Link>}
+            {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete my data</Link>}
+          </nav>
+        )}
+
+        <div className="mt-6">
+          {q.isPending ? (
+            <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-label="Loading" />
+          ) : q.isError ? (
+            <p className="rounded-xl border border-destructive p-5 text-destructive">We couldn't load your account. Please refresh.</p>
+          ) : !q.data ? (
+            <div className="rounded-xl border border-border p-6">
+              <p>Set up your account first.</p>
+              <Link to="/app" className="mt-4 inline-block rounded-md bg-primary px-4 py-2.5 font-medium text-primary-foreground">Finish setup</Link>
+            </div>
+          ) : ownerOnly && !owner ? (
+            <OwnerOnly />
+          ) : (
+            children(q.data)
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+
+export function OwnerOnly() {
+  return (
+    <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-6">
+      <Lock className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+      <p>{OWNER_ONLY_MESSAGE}</p>
+    </div>
+  );
+}
