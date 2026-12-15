@@ -73,16 +73,8 @@ const SUMMARY_HEADER = ["Tax category", "In (PKR)", "Out (PKR)", "Tax deducted (
 export async function downloadRecordsWorkbook(bills: RecordBill[], txns: RecordTxn[], filename: string) {
   const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
-  const txnSheet = XLSX.utils.json_to_sheet(transactionSheetRows(txns), { header: TXN_HEADER });
-  const billSheet = XLSX.utils.json_to_sheet(billSheetRows(bills), { header: BILL_HEADER });
-  // Excel opens on the first tab, so put whichever has rows first (an account with only bills opened on an empty sheet).
-  if (txns.length || !bills.length) {
-    XLSX.utils.book_append_sheet(wb, txnSheet, "Transactions");
-    XLSX.utils.book_append_sheet(wb, billSheet, "Bills");
-  } else {
-    XLSX.utils.book_append_sheet(wb, billSheet, "Bills");
-    XLSX.utils.book_append_sheet(wb, txnSheet, "Transactions");
-  }
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(transactionSheetRows(txns), { header: TXN_HEADER }), "Transactions");
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billSheetRows(bills), { header: BILL_HEADER }), "Bills");
   XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(taxSummaryRows(txns), { header: SUMMARY_HEADER }), "Summary");
   XLSX.writeFile(wb, filename);
 }
