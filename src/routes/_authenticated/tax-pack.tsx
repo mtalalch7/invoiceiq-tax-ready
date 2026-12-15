@@ -108,7 +108,7 @@ function TaxPack({ workspace }: { workspace: Workspace }) {
       ) : (
         <>
           {q.data && (
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-3" data-tour="tax-download">
               <DownloadButton ty={ty} bills={q.data.bills} txns={q.data.txns} />
             </div>
           )}
@@ -131,7 +131,7 @@ function Checklist({ ty, data, today }: { ty: number; data: Awaited<ReturnType<t
   const review = reviewBills + reviewTxns;
 
   return (
-    <section className={card}>
+    <section className={card} data-tour="tax-checklist">
       <h2 className="text-lg font-semibold">Is everything ready?</h2>
       <ul className="mt-3 space-y-3 text-sm">
         {gaps.length === 0 ? (
@@ -235,7 +235,7 @@ function NoteForFiler({ ty, businessId, statements }: { ty: number; businessId: 
   }
 
   return (
-    <section className={card}>
+    <section className={card} data-tour="filer-note">
       <h2 className="text-lg font-semibold">Note for your tax filer</h2>
       <p className="mt-1 text-sm text-muted-foreground">We write a short summary of your year. You can edit it before sending; the Excel file goes with it.</p>
       {note == null ? (
@@ -372,7 +372,7 @@ function FilerDocuments({ workspace, ty, txns }: { workspace: Workspace; ty: num
   }
 
   return (
-    <section className={card}>
+    <section className={card} data-tour="filer-docs">
       <h2 className="text-lg font-semibold">Documents for your filer</h2>
       <p className="mt-1 text-sm text-muted-foreground">Your filer may also need these documents along with your bank records.</p>
       {q.isPending ? <div className="mt-4 h-24 animate-pulse rounded-xl bg-muted" aria-label="Loading" />

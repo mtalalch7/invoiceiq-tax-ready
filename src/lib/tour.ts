@@ -111,8 +111,24 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
       body: "Upload your bank's PDF statements here. The grid shows which months you have and which are still missing for the tax year.",
     },
     {
-      path: "/tax-pack", nav: "Tax pack", target: "nav:Tax pack", title: "Tax pack",
-      body: "When the tax year ends, check nothing is missing, then send your tax filer an Excel file with a short note we write for you.",
+      path: "/tax-pack", nav: "Tax pack", target: "nav:Tax pack", title: "Tax pack: everything for your tax filer",
+      body: "This page gathers what your tax filer (the person who files your return) needs for the year: your records, your documents and a short note. Let's go through it.",
+    },
+    {
+      path: "/tax-pack", nav: "Tax pack", target: "tax-checklist", title: "Is everything ready?",
+      body: "A quick checklist for the tax year. A green tick means it's done; anything else, like a missing bank statement month, shows what to add before you send.",
+    },
+    {
+      path: "/tax-pack", nav: "Tax pack", target: "filer-docs", title: "Documents for your filer",
+      body: "Your filer may also need papers like a salary tax certificate, tax deduction certificates from banks, or property tax receipts. Press the Upload button next to any item to add a photo or PDF. Only add the ones that apply to you.",
+    },
+    {
+      path: "/tax-pack", nav: "Tax pack", target: "tax-download", title: "Your records as Excel",
+      body: "Download Excel gives you every confirmed record for the year in one file, ready for your filer. (This needs the Student or Business Pro plan.)",
+    },
+    {
+      path: "/tax-pack", nav: "Tax pack", target: "filer-note", title: "Send it to your filer",
+      body: "Press \"Prepare note for my filer\" and we write a short summary of your year. Read it, change anything you like, tick the box to include secure links to your documents, type your filer's email and press Send. The Excel file goes with it.",
     },
   );
   if (!filer) {
