@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AlertTriangle, Check, Download, Lock, Mail, Send } from "lucide-react";
+import { AlertTriangle, Check, Circle, Download, FileText, Lock, Mail, Send, Trash2, Upload } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { supabase } from "@/lib/supabase";
 import { useWorkspace, type Workspace } from "@/lib/workspace";
@@ -12,6 +12,10 @@ import {
   currentTaxYear, inTaxYear, missingMonths, statementGrid, taxYearLabel, taxYearRange,
   type BankAccountRow, type StatementRow,
 } from "@/lib/statements";
+import {
+  FILER_DOC_ACCEPT, FILER_DOC_BUCKET, LINK_DAYS, docChecklist, fileExtension, linksHtml, statementsForYear, validateFilerDoc,
+  type FilerDoc, type FilerDocKind,
+} from "@/lib/filer-docs";
 import { TAX_PACK_DISCLAIMER, TAX_PACK_ROLES, htmlToText, noteFromPayload, taxPackError, textToHtml } from "@/lib/tax-pack";
 
 export const Route = createFileRoute("/_authenticated/tax-pack")({
@@ -94,6 +98,8 @@ function TaxPack({ workspace }: { workspace: Workspace }) {
         : q.isError ? <p className="rounded-xl border border-destructive p-5 text-destructive">We couldn't load this tax year. Please refresh.</p>
         : <Checklist ty={ty} data={q.data} today={today} />}
 
+      {q.data && <FilerDocuments workspace={workspace} ty={ty} txns={q.data.txns} />}
+
       {locked ? (
         <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
           <p className="flex items-center gap-2 text-sm"><Lock className="h-4 w-4 text-muted-foreground" aria-hidden />The tax pack needs the Student or Business Pro plan.</p>
@@ -106,7 +112,7 @@ function TaxPack({ workspace }: { workspace: Workspace }) {
               <DownloadButton ty={ty} bills={q.data.bills} txns={q.data.txns} />
             </div>
           )}
-          <NoteForFiler ty={ty} />
+          <NoteForFiler ty={ty} businessId={business.id} statements={q.data?.statements ?? []} />
           {isOwner(workspace.membership.role) && <InviteFiler workspace={workspace} />}
         </>
       )}
@@ -194,7 +200,8 @@ async function callTaxPack(body: Record<string, unknown>) {
   }
 }
 
-function NoteForFiler({ ty }: { ty: number }) {
+function NoteForFiler({ ty, businessId, statements }: { ty: number; businessId: string; statements: StatementRow[] }) {
+  const [withLinks, setWithLinks] = useState(true);
   const [note, setNote] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState<"preview" | "send" | null>(null);
@@ -215,7 +222,12 @@ function NoteForFiler({ ty }: { ty: number }) {
     if (!note) return;
     if (!validInviteEmail(email)) { setError("Enter your tax filer's email address."); return; }
     setBusy("send"); setError(null);
-    const r = await callTaxPack({ action: "send", tax_year: ty, filer_email: email.trim(), note: textToHtml(note) });
+    let links: { label: string; url: string }[] = [];
+    if (withLinks) {
+      try { links = await documentLinks(businessId, ty, statements); }
+      catch { setBusy(null); setError("We couldn't prepare the document links. Untick \"Include links\" or try again."); return; }
+    }
+    const r = await callTaxPack({ action: "send", tax_year: ty, filer_email: email.trim(), note: textToHtml(note) + linksHtml(links) });
     setBusy(null);
     if (!r.ok) { setError(taxPackError(r.status, r.payload)); return; }
     setSentTo(email.trim());
@@ -235,6 +247,10 @@ function NoteForFiler({ ty }: { ty: number }) {
           <label className="mt-4 block text-sm font-medium">Note (you can edit this)
             <textarea className={`${inputClass} mt-1 min-h-64 font-mono text-xs leading-relaxed`} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
+          <label className="mt-3 flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={withLinks} onChange={(e) => setWithLinks(e.target.checked)} />
+            <span>Include secure links to my documents and original bank statement PDFs (they open for {LINK_DAYS} days).</span>
+          </label>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label className="block text-sm font-medium">Tax filer's email
               <input type="email" className={`${inputClass} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="filer@example.com" maxLength={200} />
@@ -250,7 +266,7 @@ function NoteForFiler({ ty }: { ty: number }) {
       )}
       <div aria-live="polite">
         {error && <p className="mt-3 rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
-        {sentTo && <p className="mt-3 flex items-center gap-2 rounded-md border border-primary bg-accent p-3 text-sm"><Mail className="h-4 w-4 text-primary" aria-hidden />Sent to {sentTo} with the Excel file.</p>}
+        {sentTo && <p className="mt-3 flex items-center gap-2 rounded-md border border-primary bg-accent p-3 text-sm"><Mail className="h-4 w-4 text-primary" aria-hidden />Sent to {sentTo} with the Excel file{withLinks ? " and document links" : ""}.</p>}
       </div>
     </section>
   );
@@ -281,6 +297,136 @@ function InviteFiler({ workspace }: { workspace: Workspace }) {
         <button disabled={busy} className="rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60">{busy ? "Inviting…" : "Invite as tax filer"}</button>
       </form>
       {msg && <p className={`mt-3 text-sm ${msg.ok ? "" : "text-destructive"}`}>{msg.text}</p>}
+    </section>
+  );
+}
+
+async function loadFilerDocs(businessId: string, ty: number): Promise<FilerDoc[] | null> {
+  const { data, error } = await supabase.from("filer_documents").select("id, business_id, tax_year, kind, file_path, file_name, created_at")
+    .eq("business_id", businessId).eq("tax_year", ty).order("created_at");
+  if (error) return null; // table not set up yet
+  return (data ?? []) as FilerDoc[];
+}
+
+/** Signed links (7 days) for this year's filer documents and statement PDFs. */
+async function documentLinks(businessId: string, ty: number, statements: StatementRow[]) {
+  const seconds = LINK_DAYS * 24 * 3600;
+  const links: { label: string; url: string }[] = [];
+  const docs = (await loadFilerDocs(businessId, ty)) ?? [];
+  for (const d of docs) {
+    const { data, error } = await supabase.storage.from(FILER_DOC_BUCKET).createSignedUrl(d.file_path, seconds);
+    if (error) throw error;
+    const kind = docKindLabel(d.kind);
+    links.push({ label: `${kind}: ${d.file_name}`, url: data.signedUrl });
+  }
+  const { start, end } = taxYearRange(ty);
+  for (const s of statementsForYear(statements, start, end)) {
+    const { data, error } = await supabase.storage.from("statements").createSignedUrl(s.file_path!, seconds);
+    if (error) throw error;
+    const period = [s.period_start, s.period_end].filter(Boolean).join(" to ");
+    links.push({ label: `Bank statement: ${[s.bank_name, s.account_last4 ? `••${s.account_last4}` : ""].filter(Boolean).join(" ")}${period ? ` (${period})` : ""}`, url: data.signedUrl });
+  }
+  return links;
+}
+
+const docKindLabel = (kind: string) =>
+  kind === "salary_certificate" ? "Salary certificate" : kind === "tax_deduction_certificate" ? "Tax deduction certificate" : kind === "property_documents" ? "Property documents" : "Document";
+
+function FilerDocuments({ workspace, ty, txns }: { workspace: Workspace; ty: number; txns: RecordTxn[] }) {
+  const { business, membership } = workspace;
+  const canEdit = membership.role === "owner" || membership.role === "accountant";
+  const qc = useQueryClient();
+  const key = ["filer-docs", business.id, ty];
+  const q = useQuery({ queryKey: key, queryFn: () => loadFilerDocs(business.id, ty) });
+  const [error, setError] = useState<string | null>(null);
+
+  const upload = useMutation({
+    mutationFn: async ({ kind, file }: { kind: FilerDocKind; file: File }) => {
+      const invalid = validateFilerDoc(file);
+      if (invalid) throw new Error(invalid);
+      const path = `${business.id}/${crypto.randomUUID()}.${fileExtension(file.name)}`;
+      const up = await supabase.storage.from(FILER_DOC_BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false });
+      if (up.error) throw up.error;
+      const ins = await supabase.from("filer_documents").insert({ business_id: business.id, tax_year: ty, kind, file_path: path, file_name: file.name.slice(0, 200) });
+      if (ins.error) { await supabase.storage.from(FILER_DOC_BUCKET).remove([path]); throw ins.error; }
+    },
+    onMutate: () => setError(null),
+    onError: (e: Error) => setError(e.message),
+    onSuccess: () => { toast.success("Document uploaded"); return qc.invalidateQueries({ queryKey: key }); },
+  });
+
+  const remove = useMutation({
+    mutationFn: async (d: FilerDoc) => {
+      const del = await supabase.from("filer_documents").delete().eq("id", d.id);
+      if (del.error) throw del.error;
+      await supabase.storage.from(FILER_DOC_BUCKET).remove([d.file_path]);
+    },
+    onError: (e: Error) => setError(e.message),
+    onSuccess: () => { toast.success("Document removed"); return qc.invalidateQueries({ queryKey: key }); },
+  });
+
+  async function open(d: FilerDoc) {
+    const { data, error: e } = await supabase.storage.from(FILER_DOC_BUCKET).createSignedUrl(d.file_path, 3600);
+    if (e) { setError(e.message); return; }
+    window.open(data.signedUrl, "_blank", "noopener");
+  }
+
+  return (
+    <section className={card}>
+      <h2 className="text-lg font-semibold">Documents for your filer</h2>
+      <p className="mt-1 text-sm text-muted-foreground">A bank statement isn't enough on its own. Add these so your filer can see gross salary and tax already paid.</p>
+      {q.isPending ? <div className="mt-4 h-24 animate-pulse rounded-xl bg-muted" aria-label="Loading" />
+        : q.data === null ? <p className="mt-4 rounded-md border border-border p-3 text-sm text-muted-foreground">Document uploads aren't switched on yet.</p>
+        : (
+          <ul className="mt-4 divide-y divide-border">
+            {docChecklist(q.data ?? [], txns).map((item) => {
+              const files = (q.data ?? []).filter((d) => d.kind === item.kind);
+              return (
+                <li key={item.kind} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-start gap-2">
+                      {item.status === "uploaded" ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                        : item.status === "needed" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review" aria-hidden />
+                        : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+                      <div>
+                        <p className="text-sm font-medium">
+                          {item.label}{" "}
+                          <span className={`text-xs font-normal ${item.status === "needed" ? "text-review" : "text-muted-foreground"}`}>
+                            {item.status === "uploaded" ? `· ${item.count} uploaded` : item.status === "needed" ? "· needed for your records" : "· if it applies"}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 max-w-xl text-sm text-muted-foreground">{item.hint}</p>
+                      </div>
+                    </div>
+                    {canEdit && (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+                        <Upload className="h-4 w-4" aria-hidden /> {upload.isPending && upload.variables?.kind === item.kind ? "Uploading…" : "Upload"}
+                        <input type="file" accept={FILER_DOC_ACCEPT} className="sr-only" disabled={upload.isPending}
+                          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload.mutate({ kind: item.kind, file: f }); }} />
+                      </label>
+                    )}
+                  </div>
+                  {files.length > 0 && (
+                    <ul className="ml-6 mt-2 space-y-1">
+                      {files.map((d) => (
+                        <li key={d.id} className="flex items-center gap-2 text-sm">
+                          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                          <button onClick={() => void open(d)} className="truncate text-primary hover:underline">{d.file_name}</button>
+                          {canEdit && (
+                            <button onClick={() => remove.mutate(d)} disabled={remove.isPending} aria-label={`Remove ${d.file_name}`} className="ml-auto rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
+                              <Trash2 className="h-4 w-4" aria-hidden />
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
     </section>
   );
 }

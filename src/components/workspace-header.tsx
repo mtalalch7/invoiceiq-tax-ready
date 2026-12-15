@@ -1,6 +1,6 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { Menu, X } from "lucide-react";
+import { ArrowLeft, Menu, X } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase";
 import { loadIsAdmin } from "@/lib/workspace";
@@ -23,6 +23,13 @@ export function WorkspaceHeader() {
   }
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const router = useRouter();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  // Go to the previous page; if the user landed here directly (no history in this site), go Home.
+  function goBack() {
+    if (router.history.canGoBack()) router.history.back();
+    else navigate({ to: "/app" });
+  }
   const close = () => setMenuOpen(false);
 
   const links = (extra: string) => (
@@ -39,6 +46,7 @@ export function WorkspaceHeader() {
   );
 
   return (
+    <>
     <header className="border-b border-border bg-background">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <Link to="/app" onClick={close} className="text-lg font-bold tracking-tight">
@@ -67,5 +75,17 @@ export function WorkspaceHeader() {
         </nav>
       )}
     </header>
+      {pathname !== "/app" && (
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-5">
+          <button
+            type="button"
+            onClick={goBack}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Back
+          </button>
+        </div>
+      )}
+    </>
   );
 }

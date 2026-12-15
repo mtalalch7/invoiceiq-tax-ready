@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -52,6 +53,10 @@ function Index() {
             <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
             <a href="#how" className="rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">How it works</a>
           </div>
+          <p className="mt-5 flex items-center gap-2 text-sm font-medium text-foreground">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+            Your files are private. We never ask for bank passwords.
+          </p>
         </div>
         <SampleBill />
       </section>

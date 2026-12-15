@@ -26,6 +26,17 @@ export function bankLabel(t: Pick<RecordTxn, "bank_name" | "account_last4">): st
   return [name, last4].filter(Boolean).join(" ") || "Unknown";
 }
 
+export const NET_SALARY_NOTE = "Net salary – attach salary certificate";
+export const SAVINGS_PROFIT_NOTE = "Tax deducted by bank – attach tax deduction certificate";
+
+/** What a tax filer needs alongside this line (a bank statement alone isn't enough for these). */
+export function filerNoteForCategory(taxCategory: string | null | undefined, direction = "in"): string {
+  if (direction !== "in" || !taxCategory) return "";
+  if (/salary/i.test(taxCategory)) return NET_SALARY_NOTE;
+  if (/profit on savings|savings profit|profit/i.test(taxCategory)) return SAVINGS_PROFIT_NOTE;
+  return "";
+}
+
 export function transactionSheetRows(txns: RecordTxn[]) {
   return txns.filter((t) => t.status === "confirmed").map((t) => ({
     "Date": t.txn_date,
@@ -39,6 +50,7 @@ export function transactionSheetRows(txns: RecordTxn[]) {
     "Tax deducted (PKR)": Number(t.tax_deducted ?? 0),
     "Source": t.source,
     "Note": t.note ?? "",
+    "Filer note": filerNoteForCategory(t.tax_category, t.direction),
   }));
 }
 
@@ -62,12 +74,13 @@ export function taxSummaryRows(txns: RecordTxn[]) {
   }
   return [...totals.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => ({
     "Tax category": k, "In (PKR)": v.in, "Out (PKR)": v.out, "Tax deducted (PKR)": v.tax,
+    "Filer note": v.in > 0 ? filerNoteForCategory(k) : "",
   }));
 }
 
-const TXN_HEADER = ["Date", "Bank / account", "Description", "Counterparty", "In (PKR)", "Out (PKR)", "Category", "Tax category", "Tax deducted (PKR)", "Source", "Note"];
+const TXN_HEADER = ["Date", "Bank / account", "Description", "Counterparty", "In (PKR)", "Out (PKR)", "Category", "Tax category", "Tax deducted (PKR)", "Source", "Note", "Filer note"];
 const BILL_HEADER = ["Date", "Vendor", "Invoice no", "Due date", "Total (PKR)", "Tax (PKR)", "Category", "Status"];
-const SUMMARY_HEADER = ["Tax category", "In (PKR)", "Out (PKR)", "Tax deducted (PKR)"];
+const SUMMARY_HEADER = ["Tax category", "In (PKR)", "Out (PKR)", "Tax deducted (PKR)", "Filer note"];
 
 /** Build and download the Records workbook (Transactions, Bills, Summary). SheetJS loads on click. */
 export async function downloadRecordsWorkbook(bills: RecordBill[], txns: RecordTxn[], filename: string) {
