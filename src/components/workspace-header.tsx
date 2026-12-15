@@ -37,13 +37,13 @@ export function WorkspaceHeader() {
       <Link to="/app" onClick={close} aria-label="Home" className={navClass + extra + " inline-flex items-center gap-1.5"} activeOptions={{ exact: true }} activeProps={{ className: activeNavClass + extra + " inline-flex items-center gap-1.5" }}>
         <Home className="h-4 w-4" aria-hidden /> Home
       </Link>
-      <Link to="/upload" onClick={close} className={navClass + extra + hl("Upload")} activeProps={{ className: activeNavClass + extra }}>Upload</Link>
-      <Link to="/review" onClick={close} className={navClass + extra + hl("Review")} activeProps={{ className: activeNavClass + extra }}>Review</Link>
-      <Link to="/records" search={{}} onClick={close} className={navClass + extra + hl("Records")} activeProps={{ className: activeNavClass + extra }}>Records</Link>
-      <Link to="/insights" onClick={close} className={navClass + extra + hl("Insights")} activeProps={{ className: activeNavClass + extra }}>Insights</Link>
-      <Link to="/statements" onClick={close} className={navClass + extra + hl("Statements")} activeProps={{ className: activeNavClass + extra }}>Statements</Link>
-      <Link to="/tax-pack" onClick={close} className={navClass + extra + hl("Tax pack")} activeProps={{ className: activeNavClass + extra }}>Tax pack</Link>
-      <Link to="/settings" onClick={close} className={navClass + extra + hl("Settings")} activeProps={{ className: activeNavClass + extra }}>Settings</Link>
+      <Link to="/upload" onClick={close} data-tour-nav="Upload" className={navClass + extra + hl("Upload")} activeProps={{ className: activeNavClass + extra }}>Upload</Link>
+      <Link to="/review" onClick={close} data-tour-nav="Review" className={navClass + extra + hl("Review")} activeProps={{ className: activeNavClass + extra }}>Review</Link>
+      <Link to="/records" search={{}} onClick={close} data-tour-nav="Records" className={navClass + extra + hl("Records")} activeProps={{ className: activeNavClass + extra }}>Records</Link>
+      <Link to="/insights" onClick={close} data-tour-nav="Insights" className={navClass + extra + hl("Insights")} activeProps={{ className: activeNavClass + extra }}>Insights</Link>
+      <Link to="/statements" onClick={close} data-tour-nav="Statements" className={navClass + extra + hl("Statements")} activeProps={{ className: activeNavClass + extra }}>Statements</Link>
+      <Link to="/tax-pack" onClick={close} data-tour-nav="Tax pack" className={navClass + extra + hl("Tax pack")} activeProps={{ className: activeNavClass + extra }}>Tax pack</Link>
+      <Link to="/settings" onClick={close} data-tour-nav="Settings" className={navClass + extra + hl("Settings")} activeProps={{ className: activeNavClass + extra }}>Settings</Link>
       {admin.data && <Link to="/admin" onClick={close} className={navClass + extra} activeProps={{ className: activeNavClass + extra }}>Admin</Link>}
     </>
   );
@@ -66,6 +66,7 @@ export function WorkspaceHeader() {
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             aria-label="Open menu"
+            data-tour-nav="Menu"
             className="-ml-1 inline-flex items-center rounded-md p-2 hover:bg-muted lg:hidden"
           >
             <Menu className="h-6 w-6" aria-hidden />
@@ -101,7 +102,7 @@ export function WorkspaceHeader() {
         {tabs.map(({ to, label, icon: Icon }) => {
           const active = to === "/app" ? pathname === "/app" : pathname.startsWith(to);
           return (
-            <Link key={to} to={to} {...(to === "/records" ? { search: {} } : {})} onClick={close}
+            <Link key={to} to={to} data-tour-nav={label} {...(to === "/records" ? { search: {} } : {})} onClick={close}
               className={`flex flex-col items-center gap-0.5 py-2 text-xs font-medium ${active ? "text-primary" : "text-muted-foreground"}`}
               aria-current={active ? "page" : undefined}>
               <Icon className="h-5 w-5" aria-hidden /> {label}

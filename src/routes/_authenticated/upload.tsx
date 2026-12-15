@@ -255,7 +255,7 @@ function UploadPage() {
           </div>
         ) : (
           <>
-            <fieldset className="mt-8">
+            <fieldset className="mt-8" data-tour="kinds">
               <legend className="text-sm font-semibold">What are you uploading?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-3" role="radiogroup">
                 {DOC_KINDS.map((k) => (
@@ -278,6 +278,7 @@ function UploadPage() {
             </fieldset>
 
             <div
+              data-tour="dropzone"
               className={`mt-5 rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${dragging ? "border-primary bg-accent" : "border-border bg-card"}`}
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}

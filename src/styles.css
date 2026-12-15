@@ -164,3 +164,9 @@
 @media (max-width: 1023px) {
   body:has(#bottom-tabs) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
 }
+
+/* Tour: the highlighted spot gently pulses; the arrow draws itself in. */
+@keyframes tour-pulse { 0%, 100% { outline: 0 solid transparent; } 50% { outline: 6px solid color-mix(in oklab, var(--primary) 35%, transparent); } }
+.tour-spotlight { animation: tour-pulse 1.6s ease-in-out infinite; outline-offset: 4px; }
+@keyframes tour-arrow-in { from { opacity: 0; } to { opacity: 1; } }
+.tour-arrow-draw { animation: tour-arrow-in 0.4s ease-out; }

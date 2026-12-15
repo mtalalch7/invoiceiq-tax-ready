@@ -31,7 +31,7 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
         </div>
         <div className="flex items-center gap-4">
           <WelcomeTour />
-          <Link to="/upload" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Link to="/upload" data-tour="upload-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             <Upload className="h-4 w-4" aria-hidden /> Upload a bill
           </Link>
         </div>
@@ -60,7 +60,7 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
         <BusinessHome workspace={workspace} data={q.data} />
       )}
 
-      {membership.role !== "tax_filer" && <AskPanel />}
+      {membership.role !== "tax_filer" && <div data-tour="ask"><AskPanel /></div>}
     </div>
   );
 }
@@ -78,7 +78,7 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Link to="/review" className={`${card} hover:border-review`}>
+        <Link to="/review" data-tour="review-card" className={`${card} hover:border-review`}>
           <p className="text-sm text-muted-foreground">Needs review</p>
           <p className={`mt-1 text-3xl font-bold ${data.reviewCount ? "text-review" : ""}`}>{data.reviewCount}</p>
           <p className="mt-1 text-xs text-muted-foreground">{data.reviewCount ? "Tap to check them" : "All clear"}</p>
@@ -113,7 +113,7 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
           )}
         </section>
 
-        <section className={card}>
+        <section className={card} data-tour="cash">
           <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">Cash for the next 14 days</h2></div>
           {runway.kind === "no_balance" ? (
             <p className="mt-3 text-sm text-muted-foreground">Enter how much cash you have to see if it covers your bills.</p>
@@ -142,7 +142,7 @@ function StudentHome({ workspace, data }: { workspace: Workspace; data: HomeData
 
   return (
     <>
-      <section className={card}>
+      <section className={card} data-tour="cash">
         <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">How long your money lasts</h2></div>
         {runway.kind === "no_balance" ? (
           <p className="mt-3 text-sm text-muted-foreground">Enter how much money you have now to see how long it lasts.</p>

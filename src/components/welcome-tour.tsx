@@ -17,7 +17,7 @@ export function WelcomeTour() {
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground" data-tour="tour-link">
         Stuck?{" "}
         <button type="button" onClick={start} className="font-medium text-primary hover:underline">Take the tour</button>
       </p>
@@ -37,13 +37,86 @@ export function WelcomeTour() {
   );
 }
 
-/** Floating guide shown on every signed-in page while the tour runs; Next moves to the next page. */
+type Box = { top: number; left: number; width: number; height: number };
+
+/** Find the visible element for a step target: a data-tour value, or "nav:<Label>" for a menu item. */
+function findTarget(target: string | null): HTMLElement | null {
+  if (!target || typeof document === "undefined") return null;
+  const visible = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  if (target.startsWith("nav:")) {
+    const label = target.slice(4);
+    const all = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour-nav="${label}"]`));
+    // On phones the page links live in the ☰ menu, so point at the menu button instead.
+    return all.find(visible) ?? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-nav="Menu"]')).find(visible) ?? null;
+  }
+  return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)).find(visible) ?? null;
+}
+
+/** Keep the spotlight on the target as the page loads, scrolls or resizes. */
+function useTargetBox(target: string | null, active: boolean): Box | null {
+  const [box, setBox] = useState<Box | null>(null);
+  useEffect(() => {
+    if (!active) { setBox(null); return; }
+    let scrolled = false;
+    const tick = () => {
+      const el = findTarget(target);
+      if (!el) { setBox(null); return; }
+      if (!scrolled) { scrolled = true; el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b : { top: r.top, left: r.left, width: r.width, height: r.height }));
+    };
+    tick();
+    const id = window.setInterval(tick, 120);
+    return () => window.clearInterval(id);
+  }, [target, active]);
+  return box;
+}
+
+const PAD = 8;
+const CARD_W = 340;
+
+/** A hand-drawn style curly arrow from the card to the highlighted element. */
+function CurlyArrow({ from, to }: { from: { x: number; y: number }; to: { x: number; y: number } }) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len; const ny = dx / len; // perpendicular, for the curl
+  const bend = Math.min(90, len * 0.45);
+  const c1 = { x: from.x + dx * 0.15 + nx * bend, y: from.y + dy * 0.15 + ny * bend };
+  const c2 = { x: from.x + dx * 0.85 - nx * bend * 0.6, y: from.y + dy * 0.85 - ny * bend * 0.6 };
+  const d = `M ${from.x} ${from.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${to.x} ${to.y}`;
+  return (
+    <svg className="pointer-events-none fixed inset-0 z-[61] h-full w-full" aria-hidden>
+      <defs>
+        <marker id="tour-arrowhead" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" style={{ fill: "var(--background)" }} />
+        </marker>
+      </defs>
+      <path d={d} fill="none" strokeWidth={3} strokeLinecap="round" strokeDasharray="1 7" style={{ stroke: "var(--background)" }} className="tour-arrow-draw" markerEnd="url(#tour-arrowhead)" />
+    </svg>
+  );
+}
+
+/** Spotlight tour: dims the page, lifts the element being explained, and points at it with a curly arrow. */
 export function TourGuide() {
   const step = useTourStep();
   const ws = useWorkspace();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (l) => l.pathname });
   const [finished, setFinished] = useState(false);
+  const steps = ws.data ? tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role) : [];
+  const index = step === null ? -1 : Math.min(step, steps.length - 1);
+  const current = index >= 0 ? steps[index] : undefined;
+  const here = !!current && pathname === current.path;
+  const box = useTargetBox(current?.target ?? null, here);
+  const [vw, setVw] = useState(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
+  const [vh, setVh] = useState(() => (typeof window === "undefined" ? 768 : window.innerHeight));
+  useEffect(() => {
+    const on = () => { setVw(window.innerWidth); setVh(window.innerHeight); };
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+
   const goodLuck = (
     <Dialog open={finished} onOpenChange={(o) => { if (!o) setFinished(false); }}>
       <DialogContent className="sm:max-w-md">
@@ -60,57 +133,82 @@ export function TourGuide() {
       </DialogContent>
     </Dialog>
   );
-  if (step === null || !ws.data) return goodLuck;
-
-  const steps = tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role);
-  const current = steps[Math.min(step, steps.length - 1)];
-  if (!current) return null;
-  const last = step >= steps.length - 1;
-  const here = pathname === current.path;
+  if (!current) return goodLuck;
+  const last = index >= steps.length - 1;
 
   function go(i: number) {
     const target = steps[i];
     if (!target) return;
     setTourStep(i);
-    navigate({ to: target.path });
+    if (target.path !== pathname) navigate({ to: target.path });
   }
+  function finish() { markTourSeen(); setFinished(true); }
+
+  // Place the card below the spotlight if there's room, otherwise above; centred when nothing is highlighted.
+  const phone = vw < 640;
+  const cardW = phone ? vw - 24 : CARD_W;
+  const cardH = 230;
+  let cardTop: number; let cardLeft: number;
+  if (box && here) {
+    const below = box.top + box.height + PAD + 70;
+    cardTop = below + cardH < vh ? below : Math.max(12, box.top - PAD - 70 - cardH);
+    cardLeft = phone ? 12 : Math.min(Math.max(12, box.left + box.width / 2 - cardW / 2), vw - cardW - 12);
+  } else {
+    cardTop = Math.max(12, vh / 2 - cardH / 2);
+    cardLeft = (vw - cardW) / 2;
+  }
+  const cardBelow = box ? cardTop > box.top : false;
+  const arrowFrom = { x: cardLeft + cardW / 2, y: cardBelow ? cardTop - 4 : cardTop + cardH - 30 };
+  const arrowTo = box ? { x: box.left + box.width / 2, y: cardBelow ? box.top + box.height + PAD + 6 : box.top - PAD - 6 } : null;
 
   return (
-    <div role="dialog" aria-label="Site tour" className="fixed inset-x-3 bottom-20 z-50 rounded-2xl border-2 border-primary bg-card p-5 shadow-xl sm:inset-x-auto sm:right-6 lg:bottom-6 sm:w-96">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium text-primary">Tour · step {Math.min(step, steps.length - 1) + 1} of {steps.length}</p>
-        <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
-      </div>
-      <h2 className="mt-1 text-lg font-semibold">{current.title}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{current.body}</p>
-      <div className="mt-4 flex items-center justify-between gap-2">
-        <button type="button" onClick={() => markTourSeen()} className="text-sm text-muted-foreground hover:underline">End tour</button>
-        <div className="flex gap-2">
-          {!here ? (
-            <button type="button" onClick={() => go(step)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Back to the tour</button>
-          ) : (
-            <>
-              {step > 0 && <button type="button" onClick={() => go(step - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
-              {last
-                ? <button type="button" onClick={() => { markTourSeen(); setFinished(true); }} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
-                : <button type="button" onClick={() => go(step + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next: {steps[step + 1]?.nav ?? "Home"}</button>}
-            </>
-          )}
+    <>
+      {here && box ? (
+        <div
+          aria-hidden
+          className="tour-spotlight pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary transition-all duration-300"
+          style={{ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2, boxShadow: "0 0 0 9999px color-mix(in oklab, var(--foreground) 62%, transparent)" }}
+        />
+      ) : here ? (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-[60]" style={{ background: "color-mix(in oklab, var(--foreground) 62%, transparent)" }} />
+      ) : null}
+      {here && box && arrowTo && <CurlyArrow from={arrowFrom} to={arrowTo} />}
+      <div
+        role="dialog"
+        aria-label="Site tour"
+        className="fixed z-[62] rounded-2xl border-2 border-primary bg-card p-5 shadow-xl transition-all duration-300"
+        style={here ? { top: cardTop, left: cardLeft, width: cardW } : { bottom: 80, right: 12, width: Math.min(cardW, vw - 24) }}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs font-medium text-primary">Tour · {index + 1} of {steps.length}</p>
+          <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+        </div>
+        <h2 className="mt-1 text-lg font-semibold">{current.title}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{current.body}</p>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => markTourSeen()} className="text-sm text-muted-foreground hover:underline">End tour</button>
+          <div className="flex gap-2">
+            {!here ? (
+              <button type="button" onClick={() => go(index)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Back to the tour</button>
+            ) : (
+              <>
+                {index > 0 && <button type="button" onClick={() => go(index - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
+                {last
+                  ? <button type="button" onClick={finish} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
+                  : <button type="button" onClick={() => go(index + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next</button>}
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+      {goodLuck}
+    </>
   );
 }
 
-/** Extra classes for a menu item the tour is pointing at. */
+/** Kept for the menu components; the spotlight now does the highlighting. */
 export function useTourHighlight() {
-  const step = useTourStep();
-  const ws = useWorkspace();
-  if (step === null || !ws.data) return (_label: string) => "";
-  const steps = tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role);
-  const cur = steps[Math.min(step, steps.length - 1)];
-  return (label: string) =>
-    label === cur?.nav || (label === "Settings" && cur?.path.startsWith("/settings")) ? " ring-2 ring-primary ring-offset-2" : "";
+  return (_label: string) => "";
 }
 
 /** Round "?" button in the bottom-left corner of every signed-in page; opens the Help page. Hidden while the tour runs. */

@@ -22,7 +22,7 @@ describe("guided tour", () => {
 
   it("visits every page and ends on the right plan", () => {
     const biz = tourSteps("business", "owner");
-    expect(biz.map((x) => x.path)).toEqual([
+    expect([...new Set(biz.map((x) => x.path))]).toEqual([
       "/app", "/upload", "/review", "/records", "/insights", "/statements", "/tax-pack",
       "/settings/bank-emails", "/settings/team", "/settings/plan",
     ]);
@@ -30,6 +30,7 @@ describe("guided tour", () => {
     const student = tourSteps("personal", "owner");
     expect(student.at(-1)?.title).toBe("Upgrade to Student");
     expect(student.some((x) => x.path === "/settings/team")).toBe(false);
+    expect(biz.slice(1).every((x) => x.target)).toBe(true);
   });
 
   it("skips owner-only settings for other roles", () => {

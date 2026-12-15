@@ -106,7 +106,7 @@ function RecordsPage() {
               </div>
               <ExportButton data={query.data} />
             </div>
-            <div role="tablist" className="mt-8 flex gap-1 border-b border-border">
+            <div role="tablist" data-tour="records-tabs" className="mt-8 flex gap-1 border-b border-border">
               {(["bills", "transactions"] as const).map((t) => (
                 <button key={t} role="tab" aria-selected={tab === t} onClick={() => setSearch({ tab: t === "bills" ? undefined : t })}
                   className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
