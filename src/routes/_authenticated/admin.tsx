@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { Lock } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { supabase } from "@/lib/supabase";
@@ -25,16 +26,23 @@ type OverviewRow = {
   biz_id: string; biz_name: string; account_type: string; plan: string; owner_email: string;
   signed_up: string; used_this_month: number; runs: number; failed: number; cost_pkr: number;
 };
+type HelpMessage = { id: string; email: string | null; topic: string; message: string; status: string; created_at: string };
 type FailedRun = { run_id: string; business_name: string; workflow: string; error: string; ran_at: string };
 
 async function loadAdmin() {
-  const [overview, failed] = await Promise.all([
+  const [overview, failed, help] = await Promise.all([
     supabase.rpc("admin_overview"),
     supabase.rpc("admin_failed_runs", { p_limit: 50 }),
+    supabase.from("support_messages").select("id, email, topic, message, status, created_at").order("created_at", { ascending: false }).limit(100),
   ]);
   if (overview.error) throw overview.error;
   if (failed.error) throw failed.error;
-  return { overview: (overview.data ?? []) as OverviewRow[], failed: (failed.data ?? []) as FailedRun[] };
+  return {
+    overview: (overview.data ?? []) as OverviewRow[],
+    failed: (failed.data ?? []) as FailedRun[],
+    // The help table may not exist yet; the rest of the page still works.
+    help: help.error ? null : ((help.data ?? []) as HelpMessage[]),
+  };
 }
 
 const th = "px-3 py-2 text-left font-medium text-muted-foreground";
@@ -100,6 +108,8 @@ function AdminPage() {
               </div>
             </section>
 
+            <HelpInbox messages={data.data.help} />
+
             <section className="mt-8">
               <h2 className="text-lg font-semibold">Failed AI runs</h2>
               {data.data.failed.length === 0 ? (
@@ -128,6 +138,47 @@ function AdminPage() {
         )}
       </main>
     </div>
+  );
+}
+
+function HelpInbox({ messages }: { messages: HelpMessage[] | null }) {
+  const qc = useQueryClient();
+  const close = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("support_messages").update({ status: "done" }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => { toast.success("Marked as done"); return qc.invalidateQueries({ queryKey: ["admin"] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const open = (messages ?? []).filter((m) => m.status === "open");
+  return (
+    <section className="mt-8">
+      <h2 className="text-lg font-semibold">Help messages {messages && <span className="text-muted-foreground">({open.length} open)</span>}</h2>
+      {messages === null ? (
+        <p className="mt-3 rounded-xl border border-border p-5 text-sm text-muted-foreground">Help messages aren't switched on yet (the support_messages table is missing).</p>
+      ) : messages.length === 0 ? (
+        <p className="mt-3 rounded-xl border border-border p-5 text-sm text-muted-foreground">No help messages yet.</p>
+      ) : (
+        <ul className="mt-3 space-y-3">
+          {messages.map((m) => (
+            <li key={m.id} className={`rounded-xl border border-border p-4 ${m.status === "done" ? "opacity-60" : ""}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-medium">{m.topic}</span>
+                <span className="text-muted-foreground">{new Date(m.created_at).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" })}</span>
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm">{m.message}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                {m.email && <a href={`mailto:${m.email}?subject=${encodeURIComponent(`InvoiceIQ help: ${m.topic}`)}`} className="font-medium text-primary hover:underline">Reply to {m.email}</a>}
+                {m.status === "open"
+                  ? <button onClick={() => close.mutate(m.id)} disabled={close.isPending} className="rounded-md border border-border px-3 py-1.5 hover:bg-muted disabled:opacity-60">Mark as done</button>
+                  : <span className="text-muted-foreground">Done</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
