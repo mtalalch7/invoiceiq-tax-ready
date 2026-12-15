@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS } from "@/lib/money-flow";
+import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning } from "@/lib/money-flow";
 
 describe("money flow", () => {
   it("defaults uploads to already paid", () => {
@@ -14,5 +14,25 @@ describe("money flow", () => {
   it("ignores missing or bad amounts", () => {
     expect(cashDelta("paid", null)).toBe(0);
     expect(cashDelta("received", -5)).toBe(0);
+  });
+});
+
+describe("kindWarning", () => {
+  const today = "2026-12-15";
+  it("asks when a bill to pay is already past its due date", () => {
+    const w = kindWarning("to_pay", { due_date: "2026-12-10", bill_date: "2026-12-01" }, today);
+    expect(w?.suggest).toBe("paid");
+    expect(w?.message).toMatch(/already passed/);
+  });
+  it("asks when a paid receipt still has a future due date", () => {
+    expect(kindWarning("paid", { due_date: "2026-12-20", bill_date: "2026-12-01" }, today)?.suggest).toBe("to_pay");
+  });
+  it("asks when money received looks like a bill", () => {
+    expect(kindWarning("received", { due_date: "2026-12-01", bill_date: null }, today)?.suggest).toBe("paid");
+  });
+  it("stays quiet when the choice fits", () => {
+    expect(kindWarning("paid", { due_date: null, bill_date: "2026-12-13" }, today)).toBeNull();
+    expect(kindWarning("to_pay", { due_date: "2026-12-19", bill_date: "2026-12-01" }, today)).toBeNull();
+    expect(kindWarning("received", { due_date: null, bill_date: "2026-12-14" }, today)).toBeNull();
   });
 });

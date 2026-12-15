@@ -54,7 +54,9 @@ export type FlowBill = {
   bill_date: string | null; category: string | null;
 };
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** Today's date in the user's own time zone, as YYYY-MM-DD. */
+export const localToday = () => new Date().toLocaleDateString("en-CA");
+const today = localToday;
 
 /** Mark a bill paid, record the payment as money out, and lower the cash balance. */
 export async function markBillPaid(bill: FlowBill): Promise<string | null> {
@@ -111,5 +113,49 @@ export async function markMoneyReceived(bill: FlowBill): Promise<string | null> 
 export async function applyDocKind(kind: DocKind, bill: FlowBill): Promise<string | null> {
   if (kind === "paid") return markBillPaid(bill);
   if (kind === "received") return markMoneyReceived(bill);
+  return null;
+}
+
+export type KindWarning = { message: string; suggest: DocKind; suggestLabel: string; keepLabel: string };
+
+const niceDate = (iso: string) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/**
+ * Gently catch a document put in the wrong section, using what was read from it.
+ * Returns null when the choice looks right.
+ */
+export function kindWarning(
+  kind: DocKind,
+  bill: { due_date: string | null; bill_date: string | null; total?: number | null },
+  todayIso: string,
+): KindWarning | null {
+  const due = bill.due_date;
+  if (kind === "to_pay" && due && due < todayIso) {
+    return {
+      message: `The due date (${niceDate(due)}) has already passed. Are you sure you still need to pay it? If you've paid it, save it under "I already paid" instead.`,
+      suggest: "paid", suggestLabel: "I already paid it", keepLabel: "Still need to pay",
+    };
+  }
+  if (kind === "to_pay" && !due && bill.bill_date && bill.bill_date <= todayIso) {
+    return {
+      message: `This looks like a receipt with no due date. If you've already paid it, save it under "I already paid".`,
+      suggest: "paid", suggestLabel: "I already paid it", keepLabel: "Still need to pay",
+    };
+  }
+  if (kind === "paid" && due && due >= todayIso) {
+    return {
+      message: `This bill is due on ${niceDate(due)}, which hasn't come yet. Have you already paid it? If not, save it under "I still need to pay" so we can remind you.`,
+      suggest: "to_pay", suggestLabel: "Not paid yet", keepLabel: "Yes, I paid it",
+    };
+  }
+  if (kind === "received" && due) {
+    return {
+      message: `This looks like a bill (it has a due date, ${niceDate(due)}), not money someone paid you. Is it really money you received?`,
+      suggest: due < todayIso ? "paid" : "to_pay",
+      suggestLabel: due < todayIso ? "It's a bill I paid" : "It's a bill I need to pay",
+      keepLabel: "Yes, money I received",
+    };
+  }
   return null;
 }

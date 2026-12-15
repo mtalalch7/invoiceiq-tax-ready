@@ -8,7 +8,7 @@ import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, recalledKind, type DocKind } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, recalledKind, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -237,6 +237,15 @@ function BillReview({ bill }: { bill: Bill }) {
                   </button>
                 ))}
               </div>
+              {(() => {
+                const w = kindWarning(kind, { due_date: form.due_date || null, bill_date: form.bill_date || null }, localToday());
+                return w ? (
+                  <p className="mt-2 rounded-md bg-review-soft p-3 text-sm text-foreground">
+                    {w.message}{" "}
+                    <button type="button" onClick={() => setKind(w.suggest)} className="font-medium text-primary hover:underline">{w.suggestLabel}</button>
+                  </p>
+                ) : null;
+              })()}
             </div>
           )}
           {sample && <p className="mt-4 rounded-md bg-review-soft p-3 text-sm font-medium text-review">{SAMPLE_BILL_BLOCKED}</p>}

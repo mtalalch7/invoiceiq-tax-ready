@@ -19,7 +19,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, rememberKind, type DocKind, type FlowBill } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, rememberKind, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/upload")({
 
 const WEBHOOK_URL = "/api/extract-bill";
 
-type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit";
+type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit" | "confirm";
 type UploadItem = {
   id: string;
   name: string;
@@ -51,6 +51,8 @@ type UploadItem = {
   bill?: ReadBill | null;
   /** What the user said this document is. */
   kind: DocKind;
+  /** Set when what we read doesn't fit the chosen section; the user decides. */
+  warning?: KindWarning | null;
 };
 
 type SavedBill = ReadBill & FlowBill & { status: string };
@@ -119,6 +121,12 @@ function UploadPage() {
         return;
       }
       const bill = await loadReadBill(filePath);
+      const warning = bill ? kindWarning(docKind, bill, localToday()) : null;
+      if (outcome === "saved" && bill && warning) {
+        // Looks like the wrong section: ask before moving money. Until then it stays a bill to pay.
+        updateItem(id, { status: "confirm", message: null, bill, warning });
+        return;
+      }
       if (outcome === "saved" && bill && docKind !== "to_pay") {
         const problem = await applyDocKind(docKind, bill);
         if (problem) toast.error(`Saved, but we couldn't update it: ${problem}`);
@@ -148,6 +156,15 @@ function UploadPage() {
       return;
     }
     await extractBill(id, filePath, docKind);
+  }
+
+  async function settleKind(item: UploadItem, docKind: DocKind) {
+    if (!item.bill) return;
+    const bill = item.bill as SavedBill;
+    const problem = await applyDocKind(docKind, bill);
+    if (problem) { toast.error(`We couldn't update it: ${problem}`); return; }
+    updateItem(item.id, { status: "saved", kind: docKind, warning: null });
+    toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
   }
 
   function acceptFiles(files: File[], sample = false) {
@@ -282,6 +299,7 @@ function UploadPage() {
                       key={item.id}
                       item={item}
                       onRetry={() => item.filePath && void extractBill(item.id, item.filePath, item.kind)}
+                      onSettle={(k) => void settleKind(item, k)}
                     />
                   ))}
                 </ul>
@@ -307,31 +325,45 @@ function UploadPage() {
   );
 }
 
-function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void }) {
+function UploadRow({ item, onRetry, onSettle }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void }) {
   const working = item.status === "uploading" || item.status === "reading";
   const label = item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
       : item.status === "saved" ? (item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"
-          : item.status === "limit" ? "Plan limit reached" : "Failed";
+          : item.status === "limit" ? "Plan limit reached"
+            : item.status === "confirm" ? "Please check: is this in the right section?" : "Failed";
   return (
     <li className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         <span className="mt-0.5 shrink-0">
           {working ? <LoaderCircle className="h-5 w-5 animate-spin text-primary" aria-hidden />
             : item.status === "saved" ? <Check className="h-5 w-5 text-primary" aria-hidden />
-              : item.status === "needs_review" || item.status === "limit" ? <AlertTriangle className="h-5 w-5 text-review" aria-hidden />
+              : item.status === "needs_review" || item.status === "limit" || item.status === "confirm" ? <AlertTriangle className="h-5 w-5 text-review" aria-hidden />
                 : <FileText className="h-5 w-5 text-muted-foreground" aria-hidden />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
-          <p className={`mt-1 text-sm ${item.status === "needs_review" || item.status === "limit" ? "font-medium text-review" : item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
+          <p className={`mt-1 text-sm ${item.status === "needs_review" || item.status === "limit" || item.status === "confirm" ? "font-medium text-review" : item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
             {label}
           </p>
-          {item.bill && (item.status === "saved" || item.status === "needs_review") && (
-            <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.kind === "to_pay" ? item.bill : { ...item.bill, due_date: null })}</p>
+          {item.bill && (item.status === "saved" || item.status === "needs_review" || item.status === "confirm") && (
+            <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.kind === "to_pay" || item.status === "confirm" ? item.bill : { ...item.bill, due_date: null })}</p>
           )}
           {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
+          {item.status === "confirm" && item.warning && (
+            <div className="mt-3 rounded-lg bg-review-soft p-3">
+              <p className="text-sm text-foreground">{item.warning.message}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button onClick={() => onSettle(item.warning!.suggest)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+                  {item.warning.suggestLabel}
+                </button>
+                <button onClick={() => onSettle(item.kind)} className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted">
+                  {item.warning.keepLabel}
+                </button>
+              </div>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             {item.filePath && item.retry && item.status === "failed" && (
               <button onClick={onRetry} className="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
