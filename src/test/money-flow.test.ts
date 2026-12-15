@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, nameNeedsCheck, payerName } from "@/lib/money-flow";
+import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, nameNeedsCheck, payerName, reviewReasons } from "@/lib/money-flow";
 
 describe("money flow", () => {
   it("defaults uploads to already paid", () => {
@@ -50,5 +50,17 @@ describe("nameNeedsCheck", () => {
     expect(nameNeedsCheck("", "Talal")).toBe(true);
     expect(nameNeedsCheck("TALAL", "Talal")).toBe(true);
     expect(nameNeedsCheck("Hassan Traders", "Talal")).toBe(false);
+  });
+});
+
+describe("reviewReasons", () => {
+  const base = { vendor: "Ali Packaging", total: 8450, bill_date: "2026-12-13", due_date: null, duplicate_of: null, confidence: 0.9 };
+  it("explains duplicates and own-shop names", () => {
+    const r = reviewReasons({ ...base, vendor: "Talal", duplicate_of: "x" }, { ownName: "Talal", kind: "received", todayIso: "2026-12-15" });
+    expect(r[0]).toMatch(/already uploaded/);
+    expect(r[1]).toMatch(/your own shop's name/);
+  });
+  it("always gives at least one reason", () => {
+    expect(reviewReasons(base, { todayIso: "2026-12-15" })).toHaveLength(1);
   });
 });

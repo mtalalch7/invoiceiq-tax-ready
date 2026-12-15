@@ -8,7 +8,7 @@ import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, type DocKind } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, reviewReasons, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -37,6 +37,7 @@ type Bill = {
   category: string | null;
   duplicate_of: string | null;
   file_path: string | null;
+  confidence?: number | null;
 };
 
 type Transaction = {
@@ -219,6 +220,12 @@ function BillReview({ bill }: { bill: Bill }) {
         <span className="inline-flex items-center gap-1.5 rounded-full bg-review-soft px-3 py-1 text-xs font-semibold text-review">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden /> Needs review
         </span>
+      </div>
+      <div className="border-b border-border bg-review-soft/60 px-5 py-3">
+        <p className="text-sm font-semibold text-review">Why this is in Review</p>
+        <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-foreground">
+          {reviewReasons(bill, { ownName: ws.data?.business.name, kind: recalledKind(bill.file_path), sample, todayIso: localToday() }).map((r) => <li key={r}>{r}</li>)}
+        </ul>
       </div>
       <div className="grid lg:grid-cols-2">
         <OriginalFile bucket="bills" path={bill.file_path} title={`Original bill from ${bill.vendor || "vendor"}`} />

@@ -178,3 +178,26 @@ export function kindWarning(
   }
   return null;
 }
+
+/** Plain-language reasons a bill is waiting in Review, most important first. */
+export function reviewReasons(
+  bill: { vendor: string | null; total: number | null; bill_date: string | null; due_date: string | null; duplicate_of: string | null; confidence?: number | null },
+  opts: { ownName?: string | null | undefined; kind?: DocKind | null; sample?: boolean; todayIso: string },
+): string[] {
+  if (opts.sample) return ["This is a made-up sample bill. It can only be rejected."];
+  const out: string[] = [];
+  if (bill.duplicate_of) out.push("It looks like a bill you've already uploaded (same shop, amount and date).");
+  if (!bill.vendor?.trim()) out.push(opts.kind === "received" ? "We couldn't read who paid you." : "We couldn't read the shop or company name.");
+  else if (nameNeedsCheck(bill.vendor, opts.ownName)) out.push(`We read your own shop's name ("${bill.vendor}") instead of ${opts.kind === "received" ? "the client who paid you" : "the shop that billed you"}.`);
+  if (bill.total == null) out.push("We couldn't read the total amount.");
+  if (!bill.bill_date) out.push("We couldn't read the date.");
+  if (opts.kind) {
+    const w = kindWarning(opts.kind, bill, opts.todayIso);
+    if (w) out.push(w.message);
+  }
+  if (bill.confidence != null && Number(bill.confidence) < 0.7) {
+    out.push(`Our AI wasn't fully sure it read this correctly (${Math.round(Number(bill.confidence) * 100)}% sure). Please compare it with the photo.`);
+  }
+  if (!out.length) out.push("Our AI wasn't fully sure it read this correctly. Please compare it with the photo.");
+  return out;
+}
