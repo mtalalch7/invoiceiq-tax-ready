@@ -10,9 +10,9 @@ export const FILER_DOC_MAX_BYTES = 10 * 1024 * 1024;
 export const LINK_DAYS = 7;
 
 export const FILER_DOC_KINDS: { kind: FilerDocKind; label: string; hint: string }[] = [
-  { kind: "salary_certificate", label: "Salary certificate", hint: "From your employer. Your bank shows net salary only; the filer needs gross salary and the tax your employer deducted." },
-  { kind: "tax_deduction_certificate", label: "Tax deduction certificates", hint: "From your bank (tax on profit on savings) and anyone else who deducted tax from your payments." },
-  { kind: "property_documents", label: "Property documents (236 / 236K)", hint: "Only if you bought or sold property this year: proof of the advance tax paid." },
+  { kind: "salary_certificate", label: "Salary tax certificate (if salaried)", hint: "From your employer. Your bank shows net salary only; the filer needs gross salary and the tax your employer deducted." },
+  { kind: "tax_deduction_certificate", label: "Tax deduction certificates (from banks or companies)", hint: "From your bank (tax on profit on savings) and anyone else who deducted tax from your payments." },
+  { kind: "property_documents", label: "Property documents + 236/236K tax receipts (if you bought property)", hint: "Only if you bought or sold property this year: the papers and proof of the advance tax paid." },
 ];
 
 export type DocStatus = "uploaded" | "needed" | "optional";

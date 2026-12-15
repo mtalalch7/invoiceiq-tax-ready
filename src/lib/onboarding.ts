@@ -1,4 +1,15 @@
-export const BUSINESS_TYPES = ["Shop", "Clinic", "School", "NGO", "Housing society", "Other"] as const;
+export const BUSINESS_TYPES = ["Shop", "Online store / clothing", "Clinic", "School", "NGO", "Housing society", "Other"] as const;
+
+/** Spending categories suggested in Review for each business type (the user can still type any category). */
+export const DEFAULT_CATEGORIES: Record<string, string[]> = {
+  "Online store / clothing": ["Fabric", "Stitching", "Packaging", "Delivery", "Marketing"],
+};
+export const GENERAL_CATEGORIES = ["Rent", "Utilities", "Salaries", "Supplies and stock", "Food", "Transport", "Other"];
+
+export function categorySuggestions(businessType: string | null | undefined): string[] {
+  const own = DEFAULT_CATEGORIES[businessType ?? ""] ?? [];
+  return [...own, ...GENERAL_CATEGORIES.filter((c) => !own.includes(c))];
+}
 export const INCOME_SOURCES = ["Allowance", "Tutoring", "Freelance", "Part-time job"] as const;
 
 export type StudentInput = { firstName: string; allowanceDay: string; budget: string; sources: string[] };

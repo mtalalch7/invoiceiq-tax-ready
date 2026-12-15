@@ -99,3 +99,16 @@ export const SAMPLE_BILL_BLOCKED = "This is a made-up sample bill, so it can't b
 export function isSampleBill(filePath: string | null | undefined): boolean {
   return !!filePath && /(^|\/)sample-[^/]+$/.test(filePath);
 }
+
+export type ReadBill = { vendor: string | null; total: number | null; due_date: string | null; bill_date: string | null };
+
+const niceDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** "Vendor · Rs 6,650 · due 19 Dec 2026" — what we read from an uploaded bill. */
+export function billSummary(b: ReadBill): string {
+  const parts = [b.vendor?.trim() || "Unknown shop"];
+  if (b.total != null) parts.push(`Rs ${Number(b.total).toLocaleString("en-PK")}`);
+  if (b.due_date) parts.push(`due ${niceDay(b.due_date)}`);
+  else if (b.bill_date) parts.push(niceDay(b.bill_date));
+  return parts.join(" · ");
+}

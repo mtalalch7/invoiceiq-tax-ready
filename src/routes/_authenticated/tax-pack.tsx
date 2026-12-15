@@ -374,7 +374,7 @@ function FilerDocuments({ workspace, ty, txns }: { workspace: Workspace; ty: num
   return (
     <section className={card}>
       <h2 className="text-lg font-semibold">Documents for your filer</h2>
-      <p className="mt-1 text-sm text-muted-foreground">A bank statement isn't enough on its own. Add these so your filer can see gross salary and tax already paid.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Your filer may also need these documents along with your bank records.</p>
       {q.isPending ? <div className="mt-4 h-24 animate-pulse rounded-xl bg-muted" aria-label="Loading" />
         : q.data === null ? <p className="mt-4 rounded-md border border-border p-3 text-sm text-muted-foreground">Document uploads aren't switched on yet.</p>
         : (

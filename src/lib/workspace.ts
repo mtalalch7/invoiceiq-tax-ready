@@ -22,6 +22,7 @@ export type Business = {
   id: string;
   name: string;
   account_type: string;
+  business_type?: string | null;
   plan: string;
   month_usage: number;
   usage_month: string | null;
@@ -40,7 +41,7 @@ export async function loadWorkspace(): Promise<Workspace | null> {
   if (!membership) return null;
   const { data, error } = await supabase
     .from("businesses")
-    .select("id, name, account_type, plan, month_usage, usage_month, inbox_token, forwarding_code, cash_balance, allowance_day, monthly_budget")
+    .select("id, name, account_type, business_type, plan, month_usage, usage_month, inbox_token, forwarding_code, cash_balance, allowance_day, monthly_budget")
     .eq("id", membership.business_id)
     .single();
   if (error) throw error;

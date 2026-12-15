@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState, type DragEvent } from "react";
-import { AlertTriangle, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
 import { loadMembership, type Membership } from "@/lib/workspace";
@@ -16,6 +16,8 @@ import {
   readErrorFor,
   SAMPLE_BILL_PREFIX,
   validateBillFile,
+  billSummary,
+  type ReadBill,
 } from "@/lib/uploads";
 
 export const Route = createFileRoute("/_authenticated/upload")({
@@ -44,7 +46,15 @@ type UploadItem = {
   message: string | null;
   /** False when retrying can't help, e.g. a scanned PDF or a used-up plan. */
   retry: boolean;
+  /** What we read, once the bill is saved. */
+  bill?: ReadBill | null;
 };
+
+async function loadReadBill(filePath: string): Promise<ReadBill | null> {
+  const { data } = await supabase.from("bills").select("vendor, total, due_date, bill_date")
+    .eq("file_path", filePath).order("created_at", { ascending: false }).limit(1);
+  return (data?.[0] as ReadBill | undefined) ?? null;
+}
 
 async function getUploadContext(): Promise<{ membership: Membership; accountType: string } | null> {
   const membership = await loadMembership();
@@ -98,11 +108,11 @@ function UploadPage() {
       if (isSampleBill(filePath)) {
         // A made-up bill must never reach the records: park it in Review, where it can only be rejected.
         await supabase.from("bills").update({ status: "needs_review" }).eq("file_path", filePath);
-        updateItem(id, { status: "needs_review", message: "Sample bill read. Open Review to see what we found, then reject it." });
+        updateItem(id, { status: "needs_review", message: "Sample bill: see what we read in Review, then reject it.", bill: await loadReadBill(filePath) });
         toast("Sample bill read — see it in Review");
         return;
       }
-      updateItem(id, { status: outcome, message: null });
+      updateItem(id, { status: outcome, message: null, bill: await loadReadBill(filePath) });
       if (outcome === "saved") toast.success("Bill saved to your records");
       else toast("Bill read — please check it in Review");
     } catch {
@@ -242,6 +252,19 @@ function UploadPage() {
                     />
                   ))}
                 </ul>
+                {!items.some((i) => i.status === "uploading" || i.status === "reading") && (
+                  <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+                    <button
+                      onClick={() => { window.scrollTo({ top: 0, behavior: "smooth" }); fileInput.current?.click(); }}
+                      className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-2.5 font-medium hover:bg-muted"
+                    >
+                      <UploadIcon className="h-4 w-4" aria-hidden /> Upload another
+                    </button>
+                    <Link to="/records" search={{}} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 font-medium text-primary-foreground hover:bg-primary/90">
+                      Go to Records <ArrowRight className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </div>
+                )}
               </section>
             )}
           </>
@@ -255,8 +278,8 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
   const working = item.status === "uploading" || item.status === "reading";
   const label = item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
-      : item.status === "saved" ? "Saved"
-        : item.status === "needs_review" ? "Needs a look"
+      : item.status === "saved" ? "Saved to your records"
+        : item.status === "needs_review" ? "Needs a look before it's saved"
           : item.status === "limit" ? "Plan limit reached" : "Failed";
   return (
     <li className="rounded-xl border border-border bg-card p-4">
@@ -272,6 +295,9 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
           <p className={`mt-1 text-sm ${item.status === "needs_review" || item.status === "limit" ? "font-medium text-review" : item.status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
             {label}
           </p>
+          {item.bill && (item.status === "saved" || item.status === "needs_review") && (
+            <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.bill)}</p>
+          )}
           {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
             {item.filePath && item.retry && item.status === "failed" && (
@@ -283,7 +309,12 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
               <Link to="/settings/plan" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Upgrade</Link>
             )}
             {item.status === "needs_review" && (
-              <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Review now</Link>
+              <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Check it now</Link>
+            )}
+            {item.status === "saved" && (
+              <Link to="/records" search={item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">
+                View in Records
+              </Link>
             )}
           </div>
         </div>

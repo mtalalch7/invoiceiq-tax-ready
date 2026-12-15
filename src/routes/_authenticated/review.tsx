@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, Check, FileText, Save, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
-import { loadMembership } from "@/lib/workspace";
+import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
+import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
 
 export const Route = createFileRoute("/_authenticated/review")({
@@ -77,6 +78,7 @@ function ReviewPage() {
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
       <WorkspaceHeader />
+      <CategoryOptions />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-5 sm:pt-12">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -216,7 +218,7 @@ function BillReview({ bill }: { bill: Bill }) {
             <Field label="Due date"><input type="date" className={inputClass} value={form.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
             <Field label="Total (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.total} onChange={(e) => set("total", e.target.value)} /></Field>
             <Field label="Tax (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax} onChange={(e) => set("tax", e.target.value)} /></Field>
-            <div className="sm:col-span-2"><Field label="Category"><input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field></div>
+            <div className="sm:col-span-2"><Field label="Category"><input list="category-options" className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field></div>
           </div>
           {sample && <p className="mt-4 rounded-md bg-review-soft p-3 text-sm font-medium text-review">{SAMPLE_BILL_BLOCKED}</p>}
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
@@ -312,7 +314,7 @@ function TransactionReview({ transaction }: { transaction: Transaction }) {
             <Field label="Counterparty"><input className={inputClass} value={form.counterparty} onChange={(e) => set("counterparty", e.target.value)} /></Field>
             <Field label="Direction"><input className={inputClass} value={form.direction} onChange={(e) => set("direction", e.target.value)} /></Field>
             <div className="sm:col-span-2"><Field label="Description"><input className={inputClass} value={form.description} onChange={(e) => set("description", e.target.value)} /></Field></div>
-            <Field label="Category"><input className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field>
+            <Field label="Category"><input list="category-options" className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field>
             <Field label="Tax category"><input className={inputClass} value={form.tax_category} onChange={(e) => set("tax_category", e.target.value)} /></Field>
             <Field label="Tax deducted (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax_deducted} onChange={(e) => set("tax_deducted", e.target.value)} /></Field>
             <Field label="Note"><input className={inputClass} value={form.note} onChange={(e) => set("note", e.target.value)} /></Field>
@@ -367,5 +369,15 @@ function OriginalFile({ bucket, path, title }: { bucket: string; path: string | 
         </a>
       )}
     </div>
+  );
+}
+
+/** Suggested categories for the Category boxes (depends on the business type, e.g. clothing). */
+function CategoryOptions() {
+  const ws = useWorkspace();
+  return (
+    <datalist id="category-options">
+      {categorySuggestions(ws.data?.business.business_type).map((c) => <option key={c} value={c} />)}
+    </datalist>
   );
 }

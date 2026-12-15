@@ -25,3 +25,16 @@ describe("documents for your filer", () => {
     expect(linksHtml([])).toBe("");
   });
 });
+
+describe("upload results and categories", () => {
+  it("summarises what was read", async () => {
+    const { billSummary } = await import("@/lib/uploads");
+    expect(billSummary({ vendor: "Lahore Power", total: 17500, due_date: "2026-12-19", bill_date: null })).toBe("Lahore Power · Rs 17,500 · due 19 Dec 2026");
+    expect(billSummary({ vendor: null, total: null, due_date: null, bill_date: "2026-12-14" })).toBe("Unknown shop · 14 Dec 2026");
+  });
+  it("suggests clothing categories first for online stores", async () => {
+    const { categorySuggestions } = await import("@/lib/onboarding");
+    expect(categorySuggestions("Online store / clothing").slice(0, 5)).toEqual(["Fabric", "Stitching", "Packaging", "Delivery", "Marketing"]);
+    expect(categorySuggestions("Shop")[0]).toBe("Rent");
+  });
+});
