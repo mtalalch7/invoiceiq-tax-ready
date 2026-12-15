@@ -112,7 +112,11 @@ function Index() {
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-5 py-8 text-sm text-muted-foreground">© InvoiceIQ</footer>
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-5 gap-y-2 px-5 py-8 text-sm text-muted-foreground">
+        <span>© InvoiceIQ</span>
+        <Link to="/privacy" className="hover:text-foreground hover:underline">Privacy policy</Link>
+        <Link to="/terms" className="hover:text-foreground hover:underline">Terms of service</Link>
+      </footer>
     </div>
   );
 }
