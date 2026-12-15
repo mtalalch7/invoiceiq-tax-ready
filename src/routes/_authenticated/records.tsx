@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import { z } from "zod";
 import { Download, FileText, Lock, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
+import { markBillPaid, markBillUnpaid } from "@/lib/money-flow";
 import { isSampleBill } from "@/lib/uploads";
 import {
   bankLabel, canExport, downloadRecordsWorkbook, exportLocked,
@@ -217,11 +219,13 @@ function BillDialog({ bill, onClose, onChange }: { bill: RecordBill; onClose: ()
   });
   async function setStatus(status: "paid" | "unpaid") {
     setBusy(true); setError(null);
-    const { error: e } = await supabase.from("bills").update({ status }).eq("id", bill.id).eq("business_id", bill.business_id);
+    // Paying a bill also records the payment and lowers the cash balance; undoing it gives the cash back.
+    const problem = status === "paid" ? await markBillPaid(bill) : await markBillUnpaid(bill);
     setBusy(false);
-    if (e) { setError(e.message); return; }
+    if (problem) { setError(problem); return; }
     onChange({ ...bill, status });
-    await queryClient.invalidateQueries({ queryKey: ["records"] });
+    toast.success(status === "paid" ? "Marked paid — cash balance updated" : "Marked unpaid");
+    await queryClient.invalidateQueries();
   }
   const canPay = bill.status === "unpaid" || bill.status === "paid";
   return (

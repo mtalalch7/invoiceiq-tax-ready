@@ -19,6 +19,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, rememberKind, type DocKind, type FlowBill } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -48,12 +49,16 @@ type UploadItem = {
   retry: boolean;
   /** What we read, once the bill is saved. */
   bill?: ReadBill | null;
+  /** What the user said this document is. */
+  kind: DocKind;
 };
 
-async function loadReadBill(filePath: string): Promise<ReadBill | null> {
-  const { data } = await supabase.from("bills").select("vendor, total, due_date, bill_date")
+type SavedBill = ReadBill & FlowBill & { status: string };
+
+async function loadReadBill(filePath: string): Promise<SavedBill | null> {
+  const { data } = await supabase.from("bills").select("id, business_id, vendor, total, due_date, bill_date, category, status")
     .eq("file_path", filePath).order("created_at", { ascending: false }).limit(1);
-  return (data?.[0] as ReadBill | undefined) ?? null;
+  return (data?.[0] as SavedBill | undefined) ?? null;
 }
 
 async function getUploadContext(): Promise<{ membership: Membership; accountType: string } | null> {
@@ -74,13 +79,14 @@ function UploadPage() {
   const cameraInput = useRef<HTMLInputElement>(null);
   const [items, setItems] = useState<UploadItem[]>([]);
   const [dragging, setDragging] = useState(false);
+  const [kind, setKind] = useState<DocKind>(DEFAULT_DOC_KIND);
   const businessId = contextQuery.data?.membership.business_id;
 
   function updateItem(id: string, patch: Partial<UploadItem>) {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }
 
-  async function extractBill(id: string, filePath: string) {
+  async function extractBill(id: string, filePath: string, docKind: DocKind) {
     updateItem(id, { status: "reading", message: null, retry: true });
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), EXTRACTION_TIMEOUT_MS);
@@ -112,9 +118,14 @@ function UploadPage() {
         toast("Sample bill read — see it in Review");
         return;
       }
-      updateItem(id, { status: outcome, message: null, bill: await loadReadBill(filePath) });
-      if (outcome === "saved") toast.success("Bill saved to your records");
-      else toast("Bill read — please check it in Review");
+      const bill = await loadReadBill(filePath);
+      if (outcome === "saved" && bill && docKind !== "to_pay") {
+        const problem = await applyDocKind(docKind, bill);
+        if (problem) toast.error(`Saved, but we couldn't update it: ${problem}`);
+      } else if (outcome === "needs_review") rememberKind(filePath, docKind);
+      updateItem(id, { status: outcome, message: null, bill });
+      if (outcome === "saved") toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
+      else toast("Read — please check it in Review");
     } catch {
       updateItem(id, { status: "failed", message: FILE_READ_ERROR, retry: true });
     } finally {
@@ -122,7 +133,7 @@ function UploadPage() {
     }
   }
 
-  async function uploadFile(id: string, file: File, sample = false) {
+  async function uploadFile(id: string, file: File, docKind: DocKind, sample = false) {
     if (!businessId) return;
     const extension = billExtension(file.name);
     if (!extension) return;
@@ -136,7 +147,7 @@ function UploadPage() {
       updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}`, retry: false });
       return;
     }
-    await extractBill(id, filePath);
+    await extractBill(id, filePath, docKind);
   }
 
   function acceptFiles(files: File[], sample = false) {
@@ -147,17 +158,17 @@ function UploadPage() {
       const id = crypto.randomUUID();
       const validationError = validateBillFile(file);
       if (validationError) {
-        rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError, retry: false });
+        rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError, retry: false, kind });
       } else {
         accepted.push({
-          item: { id, name: file.name, filePath: null, status: "uploading", message: null, retry: true },
+          item: { id, name: file.name, filePath: null, status: "uploading", message: null, retry: true, kind: sample ? "to_pay" : kind },
           file,
         });
       }
     }
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
-    for (const { item, file } of accepted) void uploadFile(item.id, file, sample);
+    for (const { item, file } of accepted) void uploadFile(item.id, file, item.kind, sample);
   }
 
   async function trySample() {
@@ -192,8 +203,30 @@ function UploadPage() {
           </div>
         ) : (
           <>
+            <fieldset className="mt-8">
+              <legend className="text-sm font-semibold">What are you uploading?</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3" role="radiogroup">
+                {DOC_KINDS.map((k) => (
+                  <button
+                    key={k.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={kind === k.value}
+                    onClick={() => setKind(k.value)}
+                    className={`rounded-xl border-2 px-4 py-3 text-left transition-colors ${kind === k.value ? "border-primary bg-accent" : "border-border bg-card hover:bg-muted"}`}
+                  >
+                    <span className="block text-sm font-semibold">{k.label}</span>
+                    <span className="block text-xs text-muted-foreground">{k.hint}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {kind === "paid" ? "Saved as paid, and taken off your cash balance." : kind === "received" ? "Saved as money in, and added to your cash balance." : "Saved as unpaid, and we'll remind you before it's due."}
+              </p>
+            </fieldset>
+
             <div
-              className={`mt-8 rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${dragging ? "border-primary bg-accent" : "border-border bg-card"}`}
+              className={`mt-5 rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10 ${dragging ? "border-primary bg-accent" : "border-border bg-card"}`}
               onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
               onDrop={drop}
@@ -248,7 +281,7 @@ function UploadPage() {
                     <UploadRow
                       key={item.id}
                       item={item}
-                      onRetry={() => item.filePath && void extractBill(item.id, item.filePath)}
+                      onRetry={() => item.filePath && void extractBill(item.id, item.filePath, item.kind)}
                     />
                   ))}
                 </ul>
@@ -278,7 +311,7 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
   const working = item.status === "uploading" || item.status === "reading";
   const label = item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
-      : item.status === "saved" ? "Saved to your records"
+      : item.status === "saved" ? (item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"
           : item.status === "limit" ? "Plan limit reached" : "Failed";
   return (
@@ -296,7 +329,7 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
             {label}
           </p>
           {item.bill && (item.status === "saved" || item.status === "needs_review") && (
-            <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.bill)}</p>
+            <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.kind === "to_pay" ? item.bill : { ...item.bill, due_date: null })}</p>
           )}
           {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -312,7 +345,7 @@ function UploadRow({ item, onRetry }: { item: UploadItem; onRetry: () => void })
               <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Check it now</Link>
             )}
             {item.status === "saved" && (
-              <Link to="/records" search={item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">
+              <Link to="/records" search={item.kind === "received" ? { tab: "transactions", dir: "in" } : item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">
                 View in Records
               </Link>
             )}

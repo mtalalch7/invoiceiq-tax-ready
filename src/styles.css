@@ -159,3 +159,8 @@
     color: var(--color-foreground);
   }
 }
+
+/* Room for the phone bottom tab bar so it never covers page content. */
+@media (max-width: 1023px) {
+  body:has(#bottom-tabs) { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
+}

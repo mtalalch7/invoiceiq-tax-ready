@@ -56,7 +56,7 @@ export function TourGuide() {
   }
 
   return (
-    <div role="dialog" aria-label="Site tour" className="fixed inset-x-3 bottom-3 z-50 rounded-2xl border-2 border-primary bg-card p-5 shadow-xl sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-96">
+    <div role="dialog" aria-label="Site tour" className="fixed inset-x-3 bottom-20 z-50 rounded-2xl border-2 border-primary bg-card p-5 shadow-xl sm:inset-x-auto sm:right-6 lg:bottom-6 sm:w-96">
       <div className="flex items-start justify-between gap-3">
         <p className="text-xs font-medium text-primary">Tour · step {Math.min(step, steps.length - 1) + 1} of {steps.length}</p>
         <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
@@ -103,7 +103,7 @@ export function HelpButton() {
       to="/help"
       aria-label="Help"
       title="Need help? Message the InvoiceIQ team"
-      className="group fixed bottom-5 left-5 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-primary-foreground shadow-lg ring-4 ring-primary/15 transition-all hover:-translate-y-0.5 hover:shadow-xl sm:bottom-6 sm:left-6"
+      className="group fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-primary-foreground shadow-lg ring-4 ring-primary/15 transition-all hover:-translate-y-0.5 hover:shadow-xl lg:bottom-6 lg:left-6 lg:right-auto"
     >
       <CircleHelp className="h-5 w-5" aria-hidden />
       <span className="hidden text-sm font-medium sm:inline">Help</span>

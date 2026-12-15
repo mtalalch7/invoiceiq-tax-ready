@@ -1,0 +1,115 @@
+import { supabase } from "@/lib/supabase";
+
+/** What the user says an uploaded document is. */
+export type DocKind = "paid" | "to_pay" | "received";
+
+export const DOC_KINDS: { value: DocKind; label: string; hint: string }[] = [
+  { value: "paid", label: "I already paid", hint: "A receipt or a bill you've paid" },
+  { value: "to_pay", label: "I still need to pay", hint: "A bill with a due date" },
+  { value: "received", label: "Money I received", hint: "A client paid you" },
+];
+
+export const DEFAULT_DOC_KIND: DocKind = "paid";
+
+/** How much the cash balance moves: money received adds, a payment subtracts. */
+export function cashDelta(kind: DocKind, amount: number | null | undefined): number {
+  const n = Number(amount ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  if (kind === "received") return n;
+  if (kind === "paid") return -n;
+  return 0;
+}
+
+const KIND_STORE = "invoiceiq-doc-kinds";
+
+/** Remember the user's choice for a file that went to Review, so Approve can finish the job. */
+export function rememberKind(filePath: string, kind: DocKind) {
+  try {
+    const all = JSON.parse(localStorage.getItem(KIND_STORE) || "{}") as Record<string, DocKind>;
+    all[filePath] = kind;
+    localStorage.setItem(KIND_STORE, JSON.stringify(all));
+  } catch { /* storage unavailable */ }
+}
+
+export function recalledKind(filePath: string | null | undefined): DocKind | null {
+  if (!filePath) return null;
+  try {
+    const all = JSON.parse(localStorage.getItem(KIND_STORE) || "{}") as Record<string, DocKind>;
+    return all[filePath] ?? null;
+  } catch { return null; }
+}
+
+/** Add delta to the cash balance the user entered. Does nothing if no balance was entered yet. */
+export async function adjustCash(businessId: string, delta: number): Promise<number | null> {
+  if (!delta) return null;
+  const { data } = await supabase.from("businesses").select("cash_balance").eq("id", businessId).single();
+  if (data?.cash_balance == null) return null;
+  const next = Math.round((Number(data.cash_balance) + delta) * 100) / 100;
+  const { error } = await supabase.from("businesses").update({ cash_balance: next }).eq("id", businessId);
+  return error ? null : next;
+}
+
+export type FlowBill = {
+  id: string; business_id: string; vendor: string | null; total: number | null;
+  bill_date: string | null; category: string | null;
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Mark a bill paid, record the payment as money out, and lower the cash balance. */
+export async function markBillPaid(bill: FlowBill): Promise<string | null> {
+  const { error } = await supabase.from("bills").update({ status: "paid" }).eq("id", bill.id).eq("business_id", bill.business_id);
+  if (error) return error.message;
+  if (bill.total != null && Number(bill.total) > 0) {
+    const { data: existing } = await supabase.from("transactions").select("id")
+      .eq("bill_id", bill.id).eq("source", "bill").eq("status", "confirmed").limit(1);
+    if (!existing?.length) {
+      await supabase.from("transactions").insert({
+        business_id: bill.business_id, bill_id: bill.id, amount: Number(bill.total), direction: "out",
+        source: "bill", status: "confirmed", txn_date: bill.bill_date || today(),
+        counterparty: bill.vendor, description: `Paid ${bill.vendor || "bill"}`, category: bill.category,
+      });
+      await adjustCash(bill.business_id, cashDelta("paid", bill.total));
+    }
+  }
+  return null;
+}
+
+/** Undo "paid": the bill is unpaid again, the payment is cancelled and the cash comes back. */
+export async function markBillUnpaid(bill: FlowBill): Promise<string | null> {
+  const { error } = await supabase.from("bills").update({ status: "unpaid" }).eq("id", bill.id).eq("business_id", bill.business_id);
+  if (error) return error.message;
+  const { data: payments } = await supabase.from("transactions").select("id, amount")
+    .eq("bill_id", bill.id).eq("source", "bill").eq("status", "confirmed");
+  for (const p of payments ?? []) {
+    await supabase.from("transactions").update({ status: "rejected", note: "Bill marked unpaid" }).eq("id", p.id);
+    await adjustCash(bill.business_id, Number(p.amount));
+  }
+  return null;
+}
+
+/** The upload was money coming in: record it as income, take it out of bills, raise the cash balance. */
+export async function markMoneyReceived(bill: FlowBill): Promise<string | null> {
+  const amount = Number(bill.total ?? 0);
+  if (amount > 0) {
+    const { error } = await supabase.from("transactions").insert({
+      business_id: bill.business_id, bill_id: bill.id, amount, direction: "in",
+      source: "manual", status: "confirmed", txn_date: bill.bill_date || today(),
+      counterparty: bill.vendor, description: `Received from ${bill.vendor || "client"}`,
+      category: "Income", note: "Uploaded as money received",
+    });
+    if (error) return error.message;
+  }
+  // Not a bill we owe: keep the file but take it out of bills and spending.
+  const { error } = await supabase.from("bills").update({ status: "rejected" }).eq("id", bill.id).eq("business_id", bill.business_id);
+  if (error) return error.message;
+  await adjustCash(bill.business_id, cashDelta("received", amount));
+  return null;
+}
+
+/** Apply the user's choice to a bill that W1 saved. */
+export async function applyDocKind(kind: DocKind, bill: FlowBill): Promise<string | null> {
+  if (kind === "paid") return markBillPaid(bill);
+  if (kind === "received") return markMoneyReceived(bill);
+  return null;
+}

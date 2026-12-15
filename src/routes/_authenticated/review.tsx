@@ -8,6 +8,7 @@ import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, recalledKind, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -163,6 +164,7 @@ function BillReview({ bill }: { bill: Bill }) {
   }
 
   const sample = isSampleBill(bill.file_path);
+  const [kind, setKind] = useState<DocKind>(() => recalledKind(bill.file_path) ?? DEFAULT_DOC_KIND);
 
   async function update(status?: "unpaid" | "rejected") {
     if (sample && status === "unpaid") return;
@@ -181,8 +183,12 @@ function BillReview({ bill }: { bill: Bill }) {
       .eq("id", bill.id).eq("business_id", bill.business_id);
     setBusy(null);
     if (updateError) { setError(updateError.message); return; }
+    if (status === "unpaid" && kind !== "to_pay") {
+      const problem = await applyDocKind(kind, { id: bill.id, business_id: bill.business_id, vendor: payload.vendor, total: payload.total, bill_date: payload.bill_date, category: payload.category });
+      if (problem) { setError(problem); return; }
+    }
     if (status) {
-      toast.success(status === "rejected" ? "Bill rejected" : "Bill confirmed");
+      toast.success(status === "rejected" ? "Bill rejected" : kind === "received" ? "Saved as money received" : kind === "paid" ? "Saved as paid" : "Bill confirmed");
       await queryClient.invalidateQueries({ queryKey: ["review-items"] });
     } else setNotice("Changes saved.");
   }
@@ -220,6 +226,19 @@ function BillReview({ bill }: { bill: Bill }) {
             <Field label="Tax (Rs)"><input type="number" min="0" step="0.01" className={inputClass} value={form.tax} onChange={(e) => set("tax", e.target.value)} /></Field>
             <div className="sm:col-span-2"><Field label="Category"><input list="category-options" className={inputClass} value={form.category} onChange={(e) => set("category", e.target.value)} /></Field></div>
           </div>
+          {!sample && (
+            <div className="mt-4">
+              <p className="text-sm font-medium">This is</p>
+              <div className="mt-1 flex flex-wrap gap-2" role="radiogroup">
+                {DOC_KINDS.map((k) => (
+                  <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} onClick={() => setKind(k.value)}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium ${kind === k.value ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>
+                    {k.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {sample && <p className="mt-4 rounded-md bg-review-soft p-3 text-sm font-medium text-review">{SAMPLE_BILL_BLOCKED}</p>}
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
           {notice && <p className="mt-4 text-sm font-medium text-primary">{notice}</p>}
