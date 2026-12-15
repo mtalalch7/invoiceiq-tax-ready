@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/upload")({
 
 const WEBHOOK_URL = "/api/extract-bill";
 
-type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit" | "confirm";
+type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit" | "confirm" | "cancelled";
 type UploadItem = {
   id: string;
   name: string;
@@ -82,6 +82,12 @@ function UploadPage() {
   const [items, setItems] = useState<UploadItem[]>([]);
   const [dragging, setDragging] = useState(false);
   const [kind, setKind] = useState<DocKind>(DEFAULT_DOC_KIND);
+  // Bills waiting for "is this the right section?". Leaving the page without answering cancels them.
+  const pending = useRef(new Map<string, { id: string; business_id: string }>());
+  useEffect(() => () => {
+    for (const bill of pending.current.values()) void discardBill(bill);
+    pending.current.clear();
+  }, []);
   const businessId = contextQuery.data?.membership.business_id;
 
   function updateItem(id: string, patch: Partial<UploadItem>) {
@@ -134,7 +140,10 @@ function UploadPage() {
       }
       const warning = bill ? kindWarning(docKind, bill, localToday()) : null;
       if (outcome === "saved" && bill && warning) {
-        // Looks like the wrong section: ask before moving money. Until then it stays a bill to pay.
+        // Looks like the wrong section: ask first. Until answered it's parked (not in records, no reminders).
+        await supabase.from("bills").update({ status: "needs_review" }).eq("id", bill.id).eq("business_id", bill.business_id);
+        rememberKind(filePath, docKind);
+        pending.current.set(id, bill);
         updateItem(id, { status: "confirm", message: null, bill, warning });
         return;
       }
@@ -176,10 +185,21 @@ function UploadPage() {
   async function settleKind(item: UploadItem, docKind: DocKind) {
     if (!item.bill) return;
     const bill = item.bill as SavedBill;
+    pending.current.delete(item.id);
+    const { error: e } = await supabase.from("bills").update({ status: "unpaid" }).eq("id", bill.id).eq("business_id", bill.business_id);
+    if (e) { toast.error(`We couldn't save it: ${e.message}`); return; }
     const problem = await applyDocKind(docKind, bill);
     if (problem) { toast.error(`We couldn't update it: ${problem}`); return; }
     updateItem(item.id, { status: "saved", kind: docKind, warning: null });
     toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
+  }
+
+  async function cancelUpload(item: UploadItem) {
+    if (!item.bill) return;
+    pending.current.delete(item.id);
+    await discardBill(item.bill as SavedBill);
+    updateItem(item.id, { status: "cancelled", warning: null, message: "Nothing was saved." });
+    toast("Upload cancelled");
   }
 
   function acceptFiles(files: File[], sample = false) {
@@ -315,6 +335,7 @@ function UploadPage() {
                       item={item}
                       onRetry={() => item.filePath && void extractBill(item.id, item.filePath, item.kind)}
                       onSettle={(k) => void settleKind(item, k)}
+                      onCancel={() => void cancelUpload(item)}
                     />
                   ))}
                 </ul>
@@ -340,14 +361,23 @@ function UploadPage() {
   );
 }
 
-function UploadRow({ item, onRetry, onSettle }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void }) {
+/** Remove a bill the user didn't keep. Only owners may delete; otherwise mark it rejected so it never counts. */
+async function discardBill(bill: { id: string; business_id: string }) {
+  const { data, error } = await supabase.from("bills").delete().eq("id", bill.id).eq("business_id", bill.business_id).select("id");
+  if (error || !data?.length) {
+    await supabase.from("bills").update({ status: "rejected" }).eq("id", bill.id).eq("business_id", bill.business_id);
+  }
+}
+
+function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void; onCancel: () => void }) {
   const working = item.status === "uploading" || item.status === "reading";
   const label = item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
       : item.status === "saved" ? (item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"
           : item.status === "limit" ? "Plan limit reached"
-            : item.status === "confirm" ? "Please check: is this in the right section?" : "Failed";
+            : item.status === "confirm" ? "Please check: is this in the right section?"
+              : item.status === "cancelled" ? "Upload cancelled" : "Failed";
   return (
     <li className="rounded-xl border border-border bg-card p-4">
       <div className="flex items-start gap-3">
@@ -369,12 +399,16 @@ function UploadRow({ item, onRetry, onSettle }: { item: UploadItem; onRetry: () 
           {item.status === "confirm" && item.warning && (
             <div className="mt-3 rounded-lg bg-review-soft p-3">
               <p className="text-sm text-foreground">{item.warning.message}</p>
+              <p className="mt-1 text-xs text-muted-foreground">Nothing is saved until you choose. If you leave this page, the upload is cancelled.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => onSettle(item.warning!.suggest)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
                   {item.warning.suggestLabel}
                 </button>
                 <button onClick={() => onSettle(item.kind)} className="rounded-md border border-border bg-background px-3 py-1.5 text-sm font-medium hover:bg-muted">
                   {item.warning.keepLabel}
+                </button>
+                <button onClick={onCancel} className="rounded-md px-3 py-1.5 text-sm font-medium text-destructive hover:bg-muted">
+                  Cancel upload
                 </button>
               </div>
             </div>
