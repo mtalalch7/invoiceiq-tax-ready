@@ -19,7 +19,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, rememberKind, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -63,16 +63,16 @@ async function loadReadBill(filePath: string): Promise<SavedBill | null> {
   return (data?.[0] as SavedBill | undefined) ?? null;
 }
 
-async function getUploadContext(): Promise<{ membership: Membership; accountType: string } | null> {
+async function getUploadContext(): Promise<{ membership: Membership; accountType: string; name: string | null } | null> {
   const membership = await loadMembership();
   if (!membership) return null;
   const { data, error } = await supabase
     .from("businesses")
-    .select("account_type")
+    .select("account_type, name")
     .eq("id", membership.business_id)
     .single();
   if (error) throw error;
-  return { membership, accountType: data.account_type };
+  return { membership, accountType: data.account_type, name: data.name };
 }
 
 function UploadPage() {
@@ -121,6 +121,17 @@ function UploadPage() {
         return;
       }
       const bill = await loadReadBill(filePath);
+      if (outcome === "saved" && bill && nameNeedsCheck(bill.vendor, contextQuery.data?.name)) {
+        // We couldn't tell who the other side is (or read the user's own shop name): don't guess, ask in Review.
+        await supabase.from("bills").update({ status: "needs_review" }).eq("id", bill.id).eq("business_id", bill.business_id);
+        rememberKind(filePath, docKind);
+        updateItem(id, {
+          status: "needs_review", bill,
+          message: docKind === "received" ? "We couldn't tell who paid you. Please add the client's name in Review." : "We couldn't read the shop's name clearly. Please check it in Review.",
+        });
+        toast("Please check the name in Review");
+        return;
+      }
       const warning = bill ? kindWarning(docKind, bill, localToday()) : null;
       if (outcome === "saved" && bill && warning) {
         // Looks like the wrong section: ask before moving money. Until then it stays a bill to pay.

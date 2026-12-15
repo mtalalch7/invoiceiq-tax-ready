@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, payerName } from "@/lib/money-flow";
+import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, nameNeedsCheck, payerName } from "@/lib/money-flow";
 
 describe("money flow", () => {
   it("defaults uploads to already paid", () => {
@@ -42,5 +42,13 @@ describe("payerName", () => {
     expect(payerName("MUIZ TEST SHOP", "Muiz Test Shop")).toBeNull();
     expect(payerName("Hassan Traders", "Muiz Test Shop")).toBe("Hassan Traders");
     expect(payerName(null, "x")).toBeNull();
+  });
+});
+
+describe("nameNeedsCheck", () => {
+  it("sends missing or own-shop names to Review", () => {
+    expect(nameNeedsCheck("", "Talal")).toBe(true);
+    expect(nameNeedsCheck("TALAL", "Talal")).toBe(true);
+    expect(nameNeedsCheck("Hassan Traders", "Talal")).toBe(false);
   });
 });

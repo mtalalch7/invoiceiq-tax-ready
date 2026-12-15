@@ -8,7 +8,7 @@ import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, recalledKind, type DocKind } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -165,9 +165,15 @@ function BillReview({ bill }: { bill: Bill }) {
 
   const sample = isSampleBill(bill.file_path);
   const [kind, setKind] = useState<DocKind>(() => recalledKind(bill.file_path) ?? DEFAULT_DOC_KIND);
+  const ws = useWorkspace();
+  const nameMissing = nameNeedsCheck(form.vendor, ws.data?.business.name);
 
   async function update(status?: "unpaid" | "rejected") {
     if (sample && status === "unpaid") return;
+    if (status === "unpaid" && nameMissing) {
+      setError(kind === "received" ? "Please type the name of the client who paid you." : "Please type the shop or company name.");
+      return;
+    }
     setBusy(status ?? "save"); setError(null); setNotice(null);
     const payload = {
       vendor: form.vendor.trim() || null,
@@ -218,7 +224,7 @@ function BillReview({ bill }: { bill: Bill }) {
         <OriginalFile bucket="bills" path={bill.file_path} title={`Original bill from ${bill.vendor || "vendor"}`} />
         <div className="p-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Vendor"><input className={inputClass} value={form.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
+            <Field label={kind === "received" ? "Received from (client)" : "Vendor"}><input className={inputClass} value={form.vendor} onChange={(e) => set("vendor", e.target.value)} /></Field>
             <Field label="Invoice number"><input className={inputClass} value={form.invoice_no} onChange={(e) => set("invoice_no", e.target.value)} /></Field>
             <Field label="Bill date"><input type="date" className={inputClass} value={form.bill_date} onChange={(e) => set("bill_date", e.target.value)} /></Field>
             <Field label="Due date"><input type="date" className={inputClass} value={form.due_date} onChange={(e) => set("due_date", e.target.value)} /></Field>
@@ -247,6 +253,13 @@ function BillReview({ bill }: { bill: Bill }) {
                 ) : null;
               })()}
             </div>
+          )}
+          {!sample && nameMissing && (
+            <p className="mt-3 rounded-md bg-review-soft p-3 text-sm text-foreground">
+              {kind === "received"
+                ? "Who paid you? We couldn't read the client's name, or we read your own shop's name. Please type it above before approving."
+                : "We couldn't read the shop's name, or we read your own shop's name. Please type who this bill is from before approving."}
+            </p>
           )}
           {sample && <p className="mt-4 rounded-md bg-review-soft p-3 text-sm font-medium text-review">{SAMPLE_BILL_BLOCKED}</p>}
           {error && <p className="mt-4 text-sm text-destructive">{error}</p>}

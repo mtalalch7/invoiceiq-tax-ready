@@ -120,6 +120,14 @@ export function payerName(vendor: string | null, ownName: string | null | undefi
   return ownName && norm(v) === norm(ownName) ? null : v;
 }
 
+/**
+ * True when the name we read can't be trusted: nothing was read, or it's the user's own shop
+ * (the AI picked up "Paid to" / "Customer" instead of the other side). Such uploads go to Review.
+ */
+export function nameNeedsCheck(vendor: string | null | undefined, ownName: string | null | undefined): boolean {
+  return payerName(vendor ?? null, ownName) === null;
+}
+
 /** Apply the user's choice to a bill that W1 saved. */
 export async function applyDocKind(kind: DocKind, bill: FlowBill): Promise<string | null> {
   if (kind === "paid") return markBillPaid(bill);
