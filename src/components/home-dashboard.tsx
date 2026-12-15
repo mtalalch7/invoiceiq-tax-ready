@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, CalendarClock, Check, Target, Upload, Wallet } from "lucide-react";
 import { AskPanel } from "@/components/ask-panel";
 import { WelcomeTour } from "@/components/welcome-tour";
+import { setTourStep } from "@/lib/tour";
 import { supabase } from "@/lib/supabase";
 import { loadHomeData, type HomeData } from "@/lib/home-data";
 import type { Workspace } from "@/lib/workspace";
@@ -35,6 +36,19 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
           </Link>
         </div>
       </div>
+
+      {q.data && !q.data.bills.length && !q.data.txns.length && membership.role !== "tax_filer" && (
+        <div className="rounded-2xl border border-primary/30 bg-accent px-5 py-4 text-sm text-accent-foreground">
+          <p className="font-medium">Welcome! Your home page will fill up as you add things.</p>
+          <p className="mt-1">
+            A good first step is to {business.cash_balance == null ? <>enter the cash you have right now (just below), or </> : null}
+            <Link to="/upload" className="font-medium text-primary underline-offset-2 hover:underline">upload a bill or receipt</Link>.
+            {" "}Not sure where to begin? We'd be happy to{" "}
+            <button type="button" onClick={() => setTourStep(0)} className="font-medium text-primary underline-offset-2 hover:underline">show you around</button>
+            {" "}— it only takes a minute.
+          </p>
+        </div>
+      )}
 
       {q.isPending ? (
         <div className="h-64 animate-pulse rounded-2xl bg-muted" aria-label="Loading" />
