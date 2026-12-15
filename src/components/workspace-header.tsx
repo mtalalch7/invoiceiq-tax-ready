@@ -34,6 +34,9 @@ export function WorkspaceHeader() {
 
   const links = (extra: string) => (
     <>
+      <Link to="/app" onClick={close} aria-label="Home" className={navClass + extra + " inline-flex items-center gap-1.5"} activeOptions={{ exact: true }} activeProps={{ className: activeNavClass + extra + " inline-flex items-center gap-1.5" }}>
+        <Home className="h-4 w-4" aria-hidden /> Home
+      </Link>
       <Link to="/upload" onClick={close} className={navClass + extra + hl("Upload")} activeProps={{ className: activeNavClass + extra }}>Upload</Link>
       <Link to="/review" onClick={close} className={navClass + extra + hl("Review")} activeProps={{ className: activeNavClass + extra }}>Review</Link>
       <Link to="/records" search={{}} onClick={close} className={navClass + extra + hl("Records")} activeProps={{ className: activeNavClass + extra }}>Records</Link>
@@ -87,7 +90,6 @@ export function WorkspaceHeader() {
               <Link to="/app" onClick={close} className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></Link>
               <button type="button" onClick={close} aria-label="Close menu" className="rounded-md p-2 hover:bg-muted"><X className="h-5 w-5" aria-hidden /></button>
             </div>
-            <Link to="/app" onClick={close} className={navClass + " block py-3 text-base"} activeOptions={{ exact: true }} activeProps={{ className: activeNavClass + " block py-3 text-base" }}>Home</Link>
             {links(" block py-3 text-base")}
             <button onClick={signOut} className="mt-auto inline-flex items-center gap-2 rounded-md border border-border px-3 py-3 text-base font-medium hover:bg-muted">
               <LogOut className="h-4 w-4" aria-hidden /> Sign out
