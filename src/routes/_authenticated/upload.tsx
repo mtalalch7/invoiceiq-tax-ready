@@ -19,7 +19,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
+import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, reviewReasons, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -55,10 +55,10 @@ type UploadItem = {
   warning?: KindWarning | null;
 };
 
-type SavedBill = ReadBill & FlowBill & { status: string };
+type SavedBill = ReadBill & FlowBill & { status: string; duplicate_of: string | null; confidence: number | null };
 
 async function loadReadBill(filePath: string): Promise<SavedBill | null> {
-  const { data } = await supabase.from("bills").select("id, business_id, vendor, total, due_date, bill_date, category, status")
+  const { data } = await supabase.from("bills").select("id, business_id, vendor, total, due_date, bill_date, category, status, duplicate_of, confidence")
     .eq("file_path", filePath).order("created_at", { ascending: false }).limit(1);
   return (data?.[0] as SavedBill | undefined) ?? null;
 }
@@ -142,7 +142,11 @@ function UploadPage() {
         const problem = await applyDocKind(docKind, bill);
         if (problem) toast.error(`Saved, but we couldn't update it: ${problem}`);
       } else if (outcome === "needs_review") rememberKind(filePath, docKind);
-      updateItem(id, { status: outcome, message: null, bill });
+      // Say why it went to Review right here, not only on the Review page.
+      const why = outcome === "needs_review" && bill
+        ? reviewReasons(bill, { ownName: contextQuery.data?.name, kind: docKind, todayIso: localToday() }).join(" ")
+        : null;
+      updateItem(id, { status: outcome, message: why, bill });
       if (outcome === "saved") toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
       else toast("Read — please check it in Review");
     } catch {
