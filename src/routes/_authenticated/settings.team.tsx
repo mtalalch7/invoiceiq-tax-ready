@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { EmailInput } from "@/components/email-input";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -121,7 +122,7 @@ function Team({ workspace }: { workspace: Workspace }) {
         ) : (
           <form className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); invite.mutate(); }}>
             <label className="block text-sm font-medium">Email
-              <input type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" maxLength={200} />
+              <EmailInput className={inputClass} value={email} onValueChange={setEmail} placeholder="name@example.com" maxLength={200} />
             </label>
             <label className="block text-sm font-medium">Role
               <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value)}>

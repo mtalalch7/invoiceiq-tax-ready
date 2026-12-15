@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { EmailInput } from "@/components/email-input";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
@@ -107,7 +108,7 @@ function AuthPage() {
         )}
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">Email
-            <input type="email" autoComplete="email" className={`mt-1 ${input}`} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <EmailInput autoComplete="email" className={`mt-1 ${input}`} value={email} onValueChange={setEmail} />
           </label>
           {mode !== "forgot" && (
             <div>

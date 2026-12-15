@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { EmailInput } from "@/components/email-input";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -253,7 +254,7 @@ function NoteForFiler({ ty, businessId, statements }: { ty: number; businessId: 
           </label>
           <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
             <label className="block text-sm font-medium">Tax filer's email
-              <input type="email" className={`${inputClass} mt-1`} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="filer@example.com" maxLength={200} />
+              <EmailInput className={`${inputClass} mt-1`} value={email} onValueChange={setEmail} placeholder="filer@example.com" maxLength={200} />
             </label>
             <button onClick={send} disabled={busy !== null} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
               <Send className="h-4 w-4" aria-hidden /> {busy === "send" ? "Sending…" : "Send to tax filer"}
@@ -293,7 +294,7 @@ function InviteFiler({ workspace }: { workspace: Workspace }) {
       <h2 className="text-lg font-semibold">Invite your tax filer</h2>
       <p className="mt-1 text-sm text-muted-foreground">They get their own read-only login to your records and this tax pack.</p>
       <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); void invite(); }}>
-        <input type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="filer@example.com" maxLength={200} aria-label="Tax filer's email" />
+        <EmailInput className={inputClass} value={email} onValueChange={setEmail} placeholder="filer@example.com" maxLength={200} aria-label="Tax filer's email" />
         <button disabled={busy} className="rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60">{busy ? "Inviting…" : "Invite as tax filer"}</button>
       </form>
       {msg && <p className={`mt-3 text-sm ${msg.ok ? "" : "text-destructive"}`}>{msg.text}</p>}
