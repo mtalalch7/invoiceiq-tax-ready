@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
-import { X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { CircleHelp, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useWorkspace } from "@/lib/workspace";
 import { markTourSeen, setTourStep, shouldOfferTour, tourSteps, useTourStep } from "@/lib/tour";
@@ -91,4 +91,22 @@ export function useTourHighlight() {
   const cur = steps[Math.min(step, steps.length - 1)];
   return (label: string) =>
     label === cur?.nav || (label === "Settings" && cur?.path.startsWith("/settings")) ? " ring-2 ring-primary ring-offset-2" : "";
+}
+
+/** Round "?" button in the bottom-left corner of every signed-in page; opens the Help page. Hidden while the tour runs. */
+export function HelpButton() {
+  const step = useTourStep();
+  const pathname = useLocation({ select: (l) => l.pathname });
+  if (step !== null || pathname === "/help") return null;
+  return (
+    <Link
+      to="/help"
+      aria-label="Help"
+      title="Need help? Message the InvoiceIQ team"
+      className="group fixed bottom-5 left-5 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-primary-foreground shadow-lg ring-4 ring-primary/15 transition-all hover:-translate-y-0.5 hover:shadow-xl sm:bottom-6 sm:left-6"
+    >
+      <CircleHelp className="h-5 w-5" aria-hidden />
+      <span className="hidden text-sm font-medium sm:inline">Help</span>
+    </Link>
+  );
 }

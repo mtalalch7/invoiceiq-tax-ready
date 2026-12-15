@@ -100,12 +100,12 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
   if (owner) {
     steps.push({
       path: "/settings/plan", nav: "Plan", title: `Upgrade to ${plan}`,
-      body: `You start on Free. Choose ${plan} here when you need more bill reads each month and bank emails. You can switch back any time.`,
+      body: `You start on Free. Choose ${plan} here when you need more bill reads each month and bank emails. You can switch back any time. Stuck on anything? Press the Help button in the bottom-left corner of any page.`,
     });
   } else {
     steps.push({
       path: "/app", nav: null, title: "That's everything",
-      body: "Only the account owner can change the plan or the team. You're ready to go.",
+      body: "Only the account owner can change the plan or the team. Stuck on anything? Press the Help button in the bottom-left corner of any page.",
     });
   }
   return steps;

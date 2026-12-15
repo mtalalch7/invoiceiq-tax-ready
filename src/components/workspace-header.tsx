@@ -34,7 +34,6 @@ export function WorkspaceHeader() {
       <Link to="/statements" onClick={close} className={navClass + extra + hl("Statements")} activeProps={{ className: activeNavClass + extra }}>Statements</Link>
       <Link to="/tax-pack" onClick={close} className={navClass + extra + hl("Tax pack")} activeProps={{ className: activeNavClass + extra }}>Tax pack</Link>
       <Link to="/settings" onClick={close} className={navClass + extra + hl("Settings")} activeProps={{ className: activeNavClass + extra }}>Settings</Link>
-      <Link to="/help" onClick={close} className={navClass + extra} activeProps={{ className: activeNavClass + extra }}>Help</Link>
       {admin.data && <Link to="/admin" onClick={close} className={navClass + extra} activeProps={{ className: activeNavClass + extra }}>Admin</Link>}
     </>
   );
