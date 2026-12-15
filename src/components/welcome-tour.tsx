@@ -17,7 +17,10 @@ export function WelcomeTour() {
 
   return (
     <>
-      <button type="button" onClick={start} className="text-sm font-medium text-primary hover:underline">Take the tour</button>
+      <p className="text-sm text-muted-foreground">
+        Stuck?{" "}
+        <button type="button" onClick={start} className="font-medium text-primary hover:underline">Take the tour</button>
+      </p>
       <Dialog open={offer} onOpenChange={(o) => { if (!o) decline(); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -40,7 +43,24 @@ export function TourGuide() {
   const ws = useWorkspace();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (l) => l.pathname });
-  if (step === null || !ws.data) return null;
+  const [finished, setFinished] = useState(false);
+  const goodLuck = (
+    <Dialog open={finished} onOpenChange={(o) => { if (!o) setFinished(false); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>You're all set. Good luck! 🎉</DialogTitle>
+          <DialogDescription>
+            That's the whole tour. A great first step is to upload one bill or receipt. If you ever get stuck, press the Help button or take the tour again from Home. We're glad you're here.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <button type="button" onClick={() => setFinished(false)} className={`${btn} border border-border hover:bg-muted`}>Close</button>
+          <button type="button" onClick={() => { setFinished(false); navigate({ to: "/upload" }); }} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Upload my first bill</button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+  if (step === null || !ws.data) return goodLuck;
 
   const steps = tourSteps(ws.data.business.account_type === "personal" ? "personal" : "business", ws.data.membership.role);
   const current = steps[Math.min(step, steps.length - 1)];
@@ -72,7 +92,7 @@ export function TourGuide() {
             <>
               {step > 0 && <button type="button" onClick={() => go(step - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
               {last
-                ? <button type="button" onClick={() => markTourSeen()} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
+                ? <button type="button" onClick={() => { markTourSeen(); setFinished(true); }} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
                 : <button type="button" onClick={() => go(step + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next: {steps[step + 1]?.nav ?? "Home"}</button>}
             </>
           )}

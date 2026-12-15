@@ -57,20 +57,20 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     {
       path: "/app", nav: null, title: "This is Home",
       body: student
-        ? "Home shows what you spent this month, bills due soon, how long your money lasts until your next allowance, and your savings goals. Further down you can ask questions about your money."
-        : "Home shows bills waiting for review, what you spent this month, bills due soon and whether your cash covers them. Further down you can ask questions about your money.",
+        ? "Welcome! Home shows what you spent this month, bills due soon, how long your money lasts until your next allowance, and your savings goals. Tip: enter the cash you have now, and we'll keep it up to date as you pay bills and receive money. On a phone, the ☰ menu (top-left) has every page and the bar at the bottom has the main ones."
+        : "Welcome! Home shows bills waiting for review, what you spent this month, bills due soon and whether your cash covers them. Tip: enter the cash you have now, and we'll keep it up to date as you pay bills and receive money. On a phone, the ☰ menu (top-left) has every page and the bar at the bottom has the main ones.",
     },
     {
       path: "/upload", nav: "Upload", title: "Upload a bill",
-      body: "Take a photo of a bill or receipt, or choose a PDF, then press Upload. We read the shop, date, amount and due date for you. Try it now if you have one.",
+      body: "First tell us what it is: \"I already paid\" (a receipt), \"I still need to pay\" (a bill with a due date) or \"Money I received\" (a client paid you). Then take a photo or choose a file, and we read the name, date and amount for you. If something looks like it's in the wrong section, we'll kindly ask before saving, and you can always cancel.",
     },
     {
       path: "/review", nav: "Review", title: "Check anything we weren't sure about",
-      body: "If a bill looks unclear or might be a duplicate, it waits here. Fix anything wrong and press Confirm, or Reject it.",
+      body: "Anything we weren't sure about waits here, with a short note saying why (for example a duplicate, or a name we couldn't read). Compare it with the photo, fix anything that's off, pick what it is, then Approve or Reject. Nothing here counts until you approve it.",
     },
     {
       path: "/records", nav: "Records", title: "All your records",
-      body: "Every confirmed bill and bank payment is listed here. Search or filter them, and download everything as an Excel file.",
+      body: "Bills are on the first tab, and money in and out is under Transactions. Paid a bill later? Open it and press Mark paid, and your cash balance updates by itself. You can search, filter and download everything as an Excel file.",
     },
     {
       path: "/insights", nav: "Insights", title: "See where your money goes",
@@ -100,12 +100,12 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
   if (owner) {
     steps.push({
       path: "/settings/plan", nav: "Plan", title: `Upgrade to ${plan}`,
-      body: `You start on Free. Choose ${plan} here when you need more bill reads each month and bank emails. You can switch back any time. Stuck on anything? Press the Help button in the bottom-left corner of any page.`,
+      body: `You start on Free. Choose ${plan} here when you need more bill reads each month and bank emails. You can switch back any time. Stuck on anything? Press the Help button in the corner of any page.`,
     });
   } else {
     steps.push({
       path: "/app", nav: null, title: "That's everything",
-      body: "Only the account owner can change the plan or the team. Stuck on anything? Press the Help button in the bottom-left corner of any page.",
+      body: "Only the account owner can change the plan or the team. Stuck on anything? Press the Help button in the corner of any page.",
     });
   }
   return steps;
