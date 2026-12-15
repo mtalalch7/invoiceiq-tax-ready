@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
@@ -26,6 +27,7 @@ import { Route as ApiAskRouteImport } from './routes/api/ask'
 import { Route as ApiExtractBillRouteImport } from './routes/api/extract-bill'
 import { Route as ApiTaxPackRouteImport } from './routes/api/tax-pack'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
+import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings.account'
 import { Route as AuthenticatedSettingsBankEmailsRouteImport } from './routes/_authenticated/settings.bank-emails'
 import { Route as AuthenticatedSettingsDeleteRouteImport } from './routes/_authenticated/settings.delete'
 import { Route as AuthenticatedSettingsPlanRouteImport } from './routes/_authenticated/settings.plan'
@@ -48,6 +50,11 @@ const AuthRoute = AuthRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifyEmailRoute = VerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -116,6 +123,12 @@ const AuthenticatedSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsAccountRoute =
+  AuthenticatedSettingsAccountRouteImport.update({
+    id: '/settings/account',
+    path: '/settings/account',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsBankEmailsRoute =
   AuthenticatedSettingsBankEmailsRouteImport.update({
     id: '/settings/bank-emails',
@@ -145,6 +158,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/app': typeof AuthenticatedAppRoute
   '/help': typeof AuthenticatedHelpRoute
@@ -157,6 +171,7 @@ export interface FileRoutesByFullPath {
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
@@ -167,6 +182,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/app': typeof AuthenticatedAppRoute
   '/help': typeof AuthenticatedHelpRoute
@@ -179,6 +195,7 @@ export interface FileRoutesByTo {
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
@@ -191,6 +208,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
   '/_authenticated/help': typeof AuthenticatedHelpRoute
@@ -203,6 +221,7 @@ export interface FileRoutesById {
   '/api/ask': typeof ApiAskRoute
   '/api/extract-bill': typeof ApiExtractBillRoute
   '/api/tax-pack': typeof ApiTaxPackRoute
+  '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
   '/_authenticated/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/_authenticated/settings/plan': typeof AuthenticatedSettingsPlanRoute
@@ -215,6 +234,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/verify-email'
     | '/admin'
     | '/app'
     | '/help'
@@ -227,6 +247,7 @@ export interface FileRouteTypes {
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/settings/account'
     | '/settings/bank-emails'
     | '/settings/delete'
     | '/settings/plan'
@@ -237,6 +258,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/reset-password'
+    | '/verify-email'
     | '/admin'
     | '/app'
     | '/help'
@@ -249,6 +271,7 @@ export interface FileRouteTypes {
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/settings/account'
     | '/settings/bank-emails'
     | '/settings/delete'
     | '/settings/plan'
@@ -260,6 +283,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/reset-password'
+    | '/verify-email'
     | '/_authenticated/admin'
     | '/_authenticated/app'
     | '/_authenticated/help'
@@ -272,6 +296,7 @@ export interface FileRouteTypes {
     | '/api/ask'
     | '/api/extract-bill'
     | '/api/tax-pack'
+    | '/_authenticated/settings/account'
     | '/_authenticated/settings/bank-emails'
     | '/_authenticated/settings/delete'
     | '/_authenticated/settings/plan'
@@ -284,6 +309,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  VerifyEmailRoute: typeof VerifyEmailRoute
   ApiAskRoute: typeof ApiAskRoute
   ApiExtractBillRoute: typeof ApiExtractBillRoute
   ApiTaxPackRoute: typeof ApiTaxPackRoute
@@ -317,6 +343,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verify-email': {
+      id: '/verify-email'
+      path: '/verify-email'
+      fullPath: '/verify-email'
+      preLoaderRoute: typeof VerifyEmailRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -410,6 +443,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/account': {
+      id: '/_authenticated/settings/account'
+      path: '/settings/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/bank-emails': {
       id: '/_authenticated/settings/bank-emails'
       path: '/settings/bank-emails'
@@ -451,6 +491,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedStatementsRoute: typeof AuthenticatedStatementsRoute
   AuthenticatedTaxPackRoute: typeof AuthenticatedTaxPackRoute
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
+  AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsBankEmailsRoute: typeof AuthenticatedSettingsBankEmailsRoute
   AuthenticatedSettingsDeleteRoute: typeof AuthenticatedSettingsDeleteRoute
   AuthenticatedSettingsPlanRoute: typeof AuthenticatedSettingsPlanRoute
@@ -468,6 +509,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedStatementsRoute: AuthenticatedStatementsRoute,
   AuthenticatedTaxPackRoute: AuthenticatedTaxPackRoute,
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
+  AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsBankEmailsRoute: AuthenticatedSettingsBankEmailsRoute,
   AuthenticatedSettingsDeleteRoute: AuthenticatedSettingsDeleteRoute,
   AuthenticatedSettingsPlanRoute: AuthenticatedSettingsPlanRoute,
@@ -483,6 +525,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  VerifyEmailRoute: VerifyEmailRoute,
   ApiAskRoute: ApiAskRoute,
   ApiExtractBillRoute: ApiExtractBillRoute,
   ApiTaxPackRoute: ApiTaxPackRoute,

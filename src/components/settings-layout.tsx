@@ -1,8 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { Lock, MailWarning } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { useWorkspace, type Workspace } from "@/lib/workspace";
+import { isVerified, useAuthUser } from "@/lib/verify";
 import { useTourHighlight } from "@/components/welcome-tour";
 import { OWNER_ONLY_MESSAGE, isOwner } from "@/lib/settings";
 
@@ -27,6 +28,8 @@ export function SettingsLayout({
   const q = useWorkspace();
   const owner = isOwner(q.data?.membership.role);
   const hl = useTourHighlight();
+  const user = useAuthUser();
+  const verified = user.isPending || isVerified(user.data);
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -34,6 +37,12 @@ export function SettingsLayout({
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-5">
         <p className="text-sm font-medium text-primary">Settings</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">{title}</h1>
+        {!verified && (
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-review bg-review-soft px-4 py-3 text-sm text-review">
+            <span className="flex items-center gap-2 font-medium"><MailWarning className="h-4 w-4 shrink-0" aria-hidden /> Your email isn't verified yet. Verify it so you can always get back into your account.</span>
+            <Link to="/settings/account" className="rounded-md bg-background px-3 py-1.5 font-medium text-foreground hover:bg-muted">Verify now</Link>
+          </div>
+        )}
         {intro && <p className="mt-2 text-muted-foreground">{intro}</p>}
 
         {q.data && (
@@ -41,6 +50,9 @@ export function SettingsLayout({
             {owner && <Link to="/settings/plan" className={tabClass + hl("Plan")} activeProps={{ className: activeTabClass }}>Plan</Link>}
             {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" className={tabClass + hl("Bank emails")} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
             {owner && <Link to="/settings/team" className={tabClass + hl("Team")} activeProps={{ className: activeTabClass }}>Team</Link>}
+            <Link to="/settings/account" className={tabClass} activeProps={{ className: activeTabClass }}>
+              Account{!verified && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-review align-middle" aria-label="(not verified)" />}
+            </Link>
             {owner && <Link to="/settings/delete" className={tabClass} activeProps={{ className: activeTabClass }}>Delete account</Link>}
           </nav>
         )}
