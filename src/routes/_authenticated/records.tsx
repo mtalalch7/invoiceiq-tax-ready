@@ -6,6 +6,7 @@ import { Download, FileText, Lock, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
+import { isSampleBill } from "@/lib/uploads";
 import {
   bankLabel, canExport, downloadRecordsWorkbook, exportLocked,
   type RecordBill, type RecordTxn,
@@ -50,7 +51,8 @@ async function getRecords() {
   if (txns.error) throw txns.error;
   return {
     role: membership.role, plan: biz.data.plan, name: biz.data.name,
-    bills: bills.data as RecordBill[], transactions: txns.data as RecordTxn[],
+    // Made-up sample bills (from "Try a sample bill") never count as records.
+    bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path)), transactions: txns.data as RecordTxn[],
   };
 }
 
