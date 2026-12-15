@@ -93,11 +93,14 @@ export async function markBillUnpaid(bill: FlowBill): Promise<string | null> {
 /** The upload was money coming in: record it as income, take it out of bills, raise the cash balance. */
 export async function markMoneyReceived(bill: FlowBill): Promise<string | null> {
   const amount = Number(bill.total ?? 0);
+  // On a payment receipt the AI often reads the user's own shop ("Paid to") as the name; that's not the payer.
+  const { data: biz } = await supabase.from("businesses").select("name").eq("id", bill.business_id).single();
+  const payer = payerName(bill.vendor, biz?.name);
   if (amount > 0) {
     const { error } = await supabase.from("transactions").insert({
       business_id: bill.business_id, bill_id: bill.id, amount, direction: "in",
       source: "manual", status: "confirmed", txn_date: bill.bill_date || today(),
-      counterparty: bill.vendor, description: `Received from ${bill.vendor || "client"}`,
+      counterparty: payer, description: `Received from ${payer || "a client"}`,
       category: "Income", note: "Uploaded as money received",
     });
     if (error) return error.message;
@@ -107,6 +110,14 @@ export async function markMoneyReceived(bill: FlowBill): Promise<string | null> 
   if (error) return error.message;
   await adjustCash(bill.business_id, cashDelta("received", amount));
   return null;
+}
+
+/** The payer's name, unless the AI picked up the user's own business name instead. */
+export function payerName(vendor: string | null, ownName: string | null | undefined): string | null {
+  const v = vendor?.trim();
+  if (!v) return null;
+  const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return ownName && norm(v) === norm(ownName) ? null : v;
 }
 
 /** Apply the user's choice to a bill that W1 saved. */

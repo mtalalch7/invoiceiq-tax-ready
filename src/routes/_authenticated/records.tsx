@@ -45,16 +45,19 @@ async function getRecords() {
     supabase.from("businesses").select("plan, name").eq("id", id).single(),
     supabase.from("bills").select("id, business_id, vendor, invoice_no, bill_date, due_date, total, tax, category, status, file_path")
       .eq("business_id", id).order("bill_date", { ascending: false, nullsFirst: false }).limit(1000),
-    supabase.from("transactions").select("id, business_id, bank_name, account_last4, txn_date, description, counterparty, direction, amount, category, tax_category, tax_deducted, source, note, status")
+    supabase.from("transactions").select("id, business_id, bank_name, account_last4, txn_date, description, counterparty, direction, amount, category, tax_category, tax_deducted, source, note, status, bill_id")
       .eq("business_id", id).order("txn_date", { ascending: false }).limit(2000),
   ]);
   if (biz.error) throw biz.error;
   if (bills.error) throw bills.error;
   if (txns.error) throw txns.error;
+  // Uploads saved as "Money I received" live in Transactions only, so hide the bill row they came from.
+  const receivedFrom = new Set((txns.data as { bill_id: string | null; direction: string }[])
+    .filter((t) => t.direction === "in" && t.bill_id).map((t) => t.bill_id));
   return {
     role: membership.role, plan: biz.data.plan, name: biz.data.name,
     // Made-up sample bills (from "Try a sample bill") never count as records.
-    bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path)), transactions: txns.data as RecordTxn[],
+    bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path) && !receivedFrom.has(b.id)), transactions: txns.data as RecordTxn[],
   };
 }
 
@@ -320,7 +323,7 @@ function TxnRow({ txn }: { txn: RecordTxn }) {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
         <div className="min-w-0">
           <p className="truncate font-medium">{txn.description || txn.counterparty || "No description"}</p>
-          <p className="truncate text-sm text-muted-foreground">{txn.txn_date} · {bankLabel(txn)}</p>
+          <p className="truncate text-sm text-muted-foreground">{txn.txn_date} · {!txn.bank_name && !txn.account_last4 && (txn.source === "bill" || txn.source === "manual") ? "From an upload" : bankLabel(txn)}</p>
         </div>
         <div className="text-right">
           <p className={`font-medium ${txn.direction === "in" ? "text-primary" : ""}`}>{txn.direction === "in" ? "+" : "−"}{money(txn.amount)}</p>

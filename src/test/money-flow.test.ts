@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning } from "@/lib/money-flow";
+import { cashDelta, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, payerName } from "@/lib/money-flow";
 
 describe("money flow", () => {
   it("defaults uploads to already paid", () => {
@@ -34,5 +34,13 @@ describe("kindWarning", () => {
     expect(kindWarning("paid", { due_date: null, bill_date: "2026-12-13" }, today)).toBeNull();
     expect(kindWarning("to_pay", { due_date: "2026-12-19", bill_date: "2026-12-01" }, today)).toBeNull();
     expect(kindWarning("received", { due_date: null, bill_date: "2026-12-14" }, today)).toBeNull();
+  });
+});
+
+describe("payerName", () => {
+  it("drops the user's own shop name", () => {
+    expect(payerName("MUIZ TEST SHOP", "Muiz Test Shop")).toBeNull();
+    expect(payerName("Hassan Traders", "Muiz Test Shop")).toBe("Hassan Traders");
+    expect(payerName(null, "x")).toBeNull();
   });
 });
