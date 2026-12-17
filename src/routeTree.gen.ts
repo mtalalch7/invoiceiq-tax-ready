@@ -33,6 +33,7 @@ import { Route as ApiTaxPackRouteImport } from './routes/api/tax-pack'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings.index'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings.account'
 import { Route as AuthenticatedSettingsBankEmailsRouteImport } from './routes/_authenticated/settings.bank-emails'
+import { Route as AuthenticatedSettingsChatAppsRouteImport } from './routes/_authenticated/settings.chat-apps'
 import { Route as AuthenticatedSettingsDeleteRouteImport } from './routes/_authenticated/settings.delete'
 import { Route as AuthenticatedSettingsPlanRouteImport } from './routes/_authenticated/settings.plan'
 import { Route as AuthenticatedSettingsTeamRouteImport } from './routes/_authenticated/settings.team'
@@ -159,6 +160,12 @@ const AuthenticatedSettingsBankEmailsRoute =
     path: '/settings/bank-emails',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedSettingsChatAppsRoute =
+  AuthenticatedSettingsChatAppsRouteImport.update({
+    id: '/settings/chat-apps',
+    path: '/settings/chat-apps',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsDeleteRoute =
   AuthenticatedSettingsDeleteRouteImport.update({
     id: '/settings/delete',
@@ -201,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/api/tax-pack': typeof ApiTaxPackRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
+  '/settings/chat-apps': typeof AuthenticatedSettingsChatAppsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -229,6 +237,7 @@ export interface FileRoutesByTo {
   '/api/tax-pack': typeof ApiTaxPackRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
+  '/settings/chat-apps': typeof AuthenticatedSettingsChatAppsRoute
   '/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -259,6 +268,7 @@ export interface FileRoutesById {
   '/api/tax-pack': typeof ApiTaxPackRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
   '/_authenticated/settings/bank-emails': typeof AuthenticatedSettingsBankEmailsRoute
+  '/_authenticated/settings/chat-apps': typeof AuthenticatedSettingsChatAppsRoute
   '/_authenticated/settings/delete': typeof AuthenticatedSettingsDeleteRoute
   '/_authenticated/settings/plan': typeof AuthenticatedSettingsPlanRoute
   '/_authenticated/settings/team': typeof AuthenticatedSettingsTeamRoute
@@ -289,6 +299,7 @@ export interface FileRouteTypes {
     | '/api/tax-pack'
     | '/settings/account'
     | '/settings/bank-emails'
+    | '/settings/chat-apps'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -317,6 +328,7 @@ export interface FileRouteTypes {
     | '/api/tax-pack'
     | '/settings/account'
     | '/settings/bank-emails'
+    | '/settings/chat-apps'
     | '/settings/delete'
     | '/settings/plan'
     | '/settings/team'
@@ -346,6 +358,7 @@ export interface FileRouteTypes {
     | '/api/tax-pack'
     | '/_authenticated/settings/account'
     | '/_authenticated/settings/bank-emails'
+    | '/_authenticated/settings/chat-apps'
     | '/_authenticated/settings/delete'
     | '/_authenticated/settings/plan'
     | '/_authenticated/settings/team'
@@ -535,6 +548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsBankEmailsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/settings/chat-apps': {
+      id: '/_authenticated/settings/chat-apps'
+      path: '/settings/chat-apps'
+      fullPath: '/settings/chat-apps'
+      preLoaderRoute: typeof AuthenticatedSettingsChatAppsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings/delete': {
       id: '/_authenticated/settings/delete'
       path: '/settings/delete'
@@ -573,6 +593,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUploadRoute: typeof AuthenticatedUploadRoute
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
   AuthenticatedSettingsBankEmailsRoute: typeof AuthenticatedSettingsBankEmailsRoute
+  AuthenticatedSettingsChatAppsRoute: typeof AuthenticatedSettingsChatAppsRoute
   AuthenticatedSettingsDeleteRoute: typeof AuthenticatedSettingsDeleteRoute
   AuthenticatedSettingsPlanRoute: typeof AuthenticatedSettingsPlanRoute
   AuthenticatedSettingsTeamRoute: typeof AuthenticatedSettingsTeamRoute
@@ -593,6 +614,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUploadRoute: AuthenticatedUploadRoute,
   AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
   AuthenticatedSettingsBankEmailsRoute: AuthenticatedSettingsBankEmailsRoute,
+  AuthenticatedSettingsChatAppsRoute: AuthenticatedSettingsChatAppsRoute,
   AuthenticatedSettingsDeleteRoute: AuthenticatedSettingsDeleteRoute,
   AuthenticatedSettingsPlanRoute: AuthenticatedSettingsPlanRoute,
   AuthenticatedSettingsTeamRoute: AuthenticatedSettingsTeamRoute,
