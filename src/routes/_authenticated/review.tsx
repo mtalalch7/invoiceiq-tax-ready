@@ -8,6 +8,7 @@ import { loadMembership, useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
+import { billBulkApprovable, txnBulkApprovable } from "@/lib/bulk-approve";
 import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, reviewReasons, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
@@ -52,6 +53,7 @@ type Transaction = {
   tax_category: string | null;
   tax_deducted: number;
   note: string | null;
+  confidence?: number | null;
   bills: { file_path: string | null } | null;
   statements: { file_path: string | null } | null;
 };
@@ -108,6 +110,7 @@ function ReviewPage() {
           </div>
         ) : (
           <div className="mt-10 space-y-12">
+            <ApproveConfident bills={query.data.bills} transactions={query.data.transactions} />
             {query.data.bills.length > 0 && (
               <ReviewSection title="Bills" count={query.data.bills.length}>
                 {query.data.bills.map((bill) => <BillReview key={bill.id} bill={bill} />)}
@@ -121,6 +124,64 @@ function ReviewPage() {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+function ApproveConfident({ bills, transactions }: { bills: Bill[]; transactions: Transaction[] }) {
+  const queryClient = useQueryClient();
+  const ws = useWorkspace();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const okBills = bills.filter((b) => billBulkApprovable(b, ws.data?.business.name));
+  const okTxns = transactions.filter(txnBulkApprovable);
+  const count = okBills.length + okTxns.length;
+  if (count === 0) return null;
+
+  async function approveAll() {
+    setBusy(true);
+    let done = 0;
+    let failed = 0;
+    for (const bill of okBills) {
+      const { error } = await supabase.from("bills").update({ status: "unpaid" })
+        .eq("id", bill.id).eq("business_id", bill.business_id).eq("status", "needs_review");
+      if (error) { failed++; continue; }
+      const kind = recalledKind(bill.file_path) ?? DEFAULT_DOC_KIND;
+      if (kind !== "to_pay") {
+        const problem = await applyDocKind(kind, { id: bill.id, business_id: bill.business_id, vendor: bill.vendor, total: bill.total, bill_date: bill.bill_date, category: bill.category });
+        if (problem) { failed++; continue; }
+      }
+      done++;
+    }
+    if (okTxns.length) {
+      const { error } = await supabase.from("transactions").update({ status: "confirmed" })
+        .in("id", okTxns.map((t) => t.id)).eq("status", "needs_review");
+      if (error) failed += okTxns.length; else done += okTxns.length;
+    }
+    setBusy(false); setAsking(false);
+    if (done) toast.success(`Approved ${done} item${done === 1 ? "" : "s"}`);
+    if (failed) toast.error(`${failed} item${failed === 1 ? "" : "s"} couldn't be approved. Please check them one by one.`);
+    await queryClient.invalidateQueries({ queryKey: ["review-items"] });
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm">
+        <span className="font-semibold">{count} item{count === 1 ? " was" : "s were"} read with 90% or more confidence</span>
+        <span className="text-muted-foreground"> and {count === 1 ? "has" : "have"} every field filled in. Possible duplicates are left for you to check.</span>
+      </p>
+      {asking ? (
+        <div className="flex shrink-0 gap-2">
+          <button type="button" onClick={approveAll} disabled={busy} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+            {busy ? "Approving..." : `Yes, approve ${count}`}
+          </button>
+          <button type="button" onClick={() => setAsking(false)} disabled={busy} className="rounded-md border border-border px-3 py-2 text-sm">Cancel</button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => setAsking(true)} className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Check className="h-4 w-4" aria-hidden /> Approve all {count}
+        </button>
+      )}
     </div>
   );
 }
