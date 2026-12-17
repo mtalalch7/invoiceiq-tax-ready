@@ -1,3 +1,4 @@
+import { ThemeChoice } from "@/components/theme-toggle";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { BadgeCheck, MailWarning } from "lucide-react";
@@ -61,6 +62,10 @@ function AccountDetails() {
         {providers.length > 0 && (
           <p className="mt-1 text-sm"><span className="text-muted-foreground">Also signs in with:</span> <span className="font-medium capitalize">{providers.join(", ")}</span></p>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-card p-5">
+        <ThemeChoice />
       </section>
 
       {verified ? (

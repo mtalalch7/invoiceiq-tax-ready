@@ -18,9 +18,11 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as VerifyEmailRouteImport } from './routes/verify-email'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
+import { Route as AuthenticatedBudgetRouteImport } from './routes/_authenticated/budget'
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
+import { Route as AuthenticatedReportRouteImport } from './routes/_authenticated/report'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
 import { Route as AuthenticatedStatementsRouteImport } from './routes/_authenticated/statements'
 import { Route as AuthenticatedTaxPackRouteImport } from './routes/_authenticated/tax-pack'
@@ -79,6 +81,11 @@ const AuthenticatedAppRoute = AuthenticatedAppRouteImport.update({
   path: '/app',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedBudgetRoute = AuthenticatedBudgetRouteImport.update({
+  id: '/budget',
+  path: '/budget',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedHelpRoute = AuthenticatedHelpRouteImport.update({
   id: '/help',
   path: '/help',
@@ -92,6 +99,11 @@ const AuthenticatedInsightsRoute = AuthenticatedInsightsRouteImport.update({
 const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
   id: '/records',
   path: '/records',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedReportRoute = AuthenticatedReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedReviewRoute = AuthenticatedReviewRouteImport.update({
@@ -175,9 +187,11 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof VerifyEmailRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/app': typeof AuthenticatedAppRoute
+  '/budget': typeof AuthenticatedBudgetRoute
   '/help': typeof AuthenticatedHelpRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
+  '/report': typeof AuthenticatedReportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/statements': typeof AuthenticatedStatementsRoute
   '/tax-pack': typeof AuthenticatedTaxPackRoute
@@ -201,9 +215,11 @@ export interface FileRoutesByTo {
   '/verify-email': typeof VerifyEmailRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/app': typeof AuthenticatedAppRoute
+  '/budget': typeof AuthenticatedBudgetRoute
   '/help': typeof AuthenticatedHelpRoute
   '/insights': typeof AuthenticatedInsightsRoute
   '/records': typeof AuthenticatedRecordsRoute
+  '/report': typeof AuthenticatedReportRoute
   '/review': typeof AuthenticatedReviewRoute
   '/statements': typeof AuthenticatedStatementsRoute
   '/tax-pack': typeof AuthenticatedTaxPackRoute
@@ -229,9 +245,11 @@ export interface FileRoutesById {
   '/verify-email': typeof VerifyEmailRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/app': typeof AuthenticatedAppRoute
+  '/_authenticated/budget': typeof AuthenticatedBudgetRoute
   '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
+  '/_authenticated/report': typeof AuthenticatedReportRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
   '/_authenticated/statements': typeof AuthenticatedStatementsRoute
   '/_authenticated/tax-pack': typeof AuthenticatedTaxPackRoute
@@ -257,9 +275,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin'
     | '/app'
+    | '/budget'
     | '/help'
     | '/insights'
     | '/records'
+    | '/report'
     | '/review'
     | '/statements'
     | '/tax-pack'
@@ -283,9 +303,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/admin'
     | '/app'
+    | '/budget'
     | '/help'
     | '/insights'
     | '/records'
+    | '/report'
     | '/review'
     | '/statements'
     | '/tax-pack'
@@ -310,9 +332,11 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/_authenticated/admin'
     | '/_authenticated/app'
+    | '/_authenticated/budget'
     | '/_authenticated/help'
     | '/_authenticated/insights'
     | '/_authenticated/records'
+    | '/_authenticated/report'
     | '/_authenticated/review'
     | '/_authenticated/statements'
     | '/_authenticated/tax-pack'
@@ -406,6 +430,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/budget': {
+      id: '/_authenticated/budget'
+      path: '/budget'
+      fullPath: '/budget'
+      preLoaderRoute: typeof AuthenticatedBudgetRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/help': {
       id: '/_authenticated/help'
       path: '/help'
@@ -425,6 +456,13 @@ declare module '@tanstack/react-router' {
       path: '/records'
       fullPath: '/records'
       preLoaderRoute: typeof AuthenticatedRecordsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/report': {
+      id: '/_authenticated/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof AuthenticatedReportRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/review': {
@@ -524,9 +562,11 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAppRoute: typeof AuthenticatedAppRoute
+  AuthenticatedBudgetRoute: typeof AuthenticatedBudgetRoute
   AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
+  AuthenticatedReportRoute: typeof AuthenticatedReportRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
   AuthenticatedStatementsRoute: typeof AuthenticatedStatementsRoute
   AuthenticatedTaxPackRoute: typeof AuthenticatedTaxPackRoute
@@ -542,9 +582,11 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAppRoute: AuthenticatedAppRoute,
+  AuthenticatedBudgetRoute: AuthenticatedBudgetRoute,
   AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
+  AuthenticatedReportRoute: AuthenticatedReportRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,
   AuthenticatedStatementsRoute: AuthenticatedStatementsRoute,
   AuthenticatedTaxPackRoute: AuthenticatedTaxPackRoute,

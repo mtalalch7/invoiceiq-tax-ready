@@ -34,7 +34,7 @@ function AppHome() {
         {q.isPending ? <p className="text-muted-foreground">Loading…</p>
           : q.isError ? <p className="text-destructive">We couldn't load your account. Please refresh.</p>
           : q.data ? <Home />
-          : <Onboarding onDone={() => qc.invalidateQueries({ queryKey: ["membership"] })} />}
+          : <Onboarding onDone={() => { void qc.invalidateQueries({ queryKey: ["membership"] }); void qc.invalidateQueries({ queryKey: ["workspace"] }); }} />}
       </main>
     </div>
   );

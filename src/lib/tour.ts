@@ -99,8 +99,10 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
       body: "Anything we weren't sure about lands here, with a short note saying why. Fix what's off, then Approve or Reject. Nothing here counts until you approve it.",
     },
     {
-      path: "/records", nav: "Records", target: "records-tabs", title: "All your records",
-      body: "Expenses (your bills) are on the first tab and Sales (money you received) on the second, so the two never mix. Every bank entry is under All transactions. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel.",
+      path: "/records", nav: student ? "Spending" : "Expenses", target: "records-tabs", title: student ? "Income and spending" : "Sales and expenses",
+      body: student
+        ? "Income and Spending each have their own page, with a total at the top, so the two never mix. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel."
+        : "Sales and Expenses each have their own page, with a total at the top, so the two never mix. Bank entries are under Bank transactions. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel.",
     },
     {
       path: "/insights", nav: "Insights", target: "nav:Insights", title: "Insights",

@@ -102,3 +102,26 @@ describe("sales vs expenses", () => {
     expect(monthSummary([txn({ direction: "out", amount: 3000 })], [], "2026-12").profit).toBe(-3000);
   });
 });
+
+describe("month comparison", () => {
+  it("finds last month and the change", async () => {
+    const { prevMonthKey, pctChange } = await import("@/lib/insights");
+    expect(prevMonthKey("2026-01")).toBe("2025-12");
+    expect(pctChange(120, 100)).toBe(20);
+    expect(pctChange(50, 100)).toBe(-50);
+    expect(pctChange(10, 0)).toBeNull();
+  });
+});
+
+describe("monthly report", () => {
+  it("lists top customers, vendors and unpaid bills due by that month", async () => {
+    const { monthlyReport } = await import("@/lib/insights");
+    const txns = [txn({ direction: "in", amount: 900, counterparty: "Ali" }), txn({ direction: "in", amount: 100, counterparty: "Sara" }), txn({ amount: 300, counterparty: "K-Electric" })];
+    const bills = [bill({ vendor: "PTCL", total: 200, status: "unpaid", due_date: "2026-12-20" }), bill({ vendor: "Later", total: 5, status: "unpaid", due_date: "2027-01-05" })];
+    const r = monthlyReport(txns, bills, "2026-12");
+    expect(r.customers[0]).toEqual({ name: "Ali", total: 900 });
+    expect(r.vendors.map((v) => v.name)).toEqual(["K-Electric", "PTCL", "Later"]);
+    expect(r.due.map((b) => b.vendor)).toEqual(["PTCL"]);
+    expect(r.profit).toBe(1000 - 505);
+  });
+});

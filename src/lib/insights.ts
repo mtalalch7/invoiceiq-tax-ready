@@ -204,3 +204,39 @@ export function monthSummary(txns: HomeTxn[], bills: HomeBill[], month: string) 
 export function salesVsExpensesByMonth(txns: HomeTxn[], bills: HomeBill[], today: Date, count = 6) {
   return lastMonths(today, count).map((m) => ({ month: m, label: monthLabel(m), ...monthSummary(txns, bills, m) }));
 }
+
+/** The month before a "YYYY-MM" key. */
+export function prevMonthKey(month: string): string {
+  const d = parseDate(`${month}-01`);
+  return isoDate(new Date(d.getFullYear(), d.getMonth() - 1, 1)).slice(0, 7);
+}
+
+/** Change from last month as a whole percent, or null when last month was zero. */
+export function pctChange(now: number, before: number): number | null {
+  if (!before) return null;
+  return Math.round(((now - before) / Math.abs(before)) * 100);
+}
+
+/** Everything the monthly report shows, for one "YYYY-MM" month. */
+export function monthlyReport(txns: HomeTxn[], bills: HomeBill[], month: string, limit = 5) {
+  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const sum = monthSummary(txns, bills, month);
+  const customers = new Map<string, number>();
+  txns.filter((t) => confirmedIn(t) && monthKey(t.txn_date) === month).forEach((t) => {
+    const k = (t.counterparty || "Not named").trim();
+    customers.set(k, (customers.get(k) ?? 0) + Number(t.amount));
+  });
+  const vendors = new Map<string, number>();
+  txns.filter((t) => confirmedOut(t) && monthKey(t.txn_date) === month).forEach((t) => {
+    const k = (t.counterparty || t.description || "Not named").trim();
+    vendors.set(k, (vendors.get(k) ?? 0) + Number(t.amount));
+  });
+  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month && !linked.has(b.id)).forEach((b) => {
+    const k = (b.vendor || "Not named").trim();
+    vendors.set(k, (vendors.get(k) ?? 0) + Number(b.total ?? 0));
+  });
+  const top = (m: Map<string, number>) => [...m.entries()].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, limit);
+  const due = bills.filter((b) => b.status === "unpaid" && b.due_date && monthKey(b.due_date) <= month)
+    .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
+  return { ...sum, categories: spendByCategory(txns, bills, month).slice(0, limit), customers: top(customers), vendors: top(vendors), due };
+}

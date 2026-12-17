@@ -47,7 +47,10 @@ function findTarget(target: string | null): HTMLElement | null {
     const label = target.slice(4);
     const all = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour-nav="${label}"]`));
     // On phones the page links live in the ☰ menu, so point at the menu button instead.
-    return all.find(visible) ?? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-nav="Menu"]')).find(visible) ?? null;
+    // Items under "More" on desktop point at the More button.
+    return all.find(visible)
+      ?? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-nav="More"]')).find(visible)
+      ?? Array.from(document.querySelectorAll<HTMLElement>('[data-tour-nav="Menu"]')).find(visible) ?? null;
   }
   return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)).find(visible) ?? null;
 }
@@ -221,7 +224,7 @@ export function HelpButton() {
       to="/help"
       aria-label="Help"
       title="Need help? Message the InvoiceIQ team"
-      className="group fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-3.5 text-primary-foreground shadow-lg ring-4 ring-primary/15 transition-all hover:-translate-y-0.5 hover:shadow-xl lg:bottom-6 lg:left-6 lg:right-auto"
+      className="group fixed bottom-20 right-4 z-40 flex h-12 print:hidden items-center gap-2 rounded-full bg-primary px-3.5 text-primary-foreground shadow-lg ring-4 ring-primary/15 transition-all hover:-translate-y-0.5 hover:shadow-xl lg:bottom-6 lg:left-6 lg:right-auto"
     >
       <CircleHelp className="h-5 w-5" aria-hidden />
       <span className="hidden text-sm font-medium sm:inline">Help</span>

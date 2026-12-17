@@ -18,7 +18,7 @@ const searchSchema = z.object({
   tab: z.string().optional(),
   vendor: z.string().optional(), bmonth: z.string().optional(), bcat: z.string().optional(), bstatus: z.string().optional(),
   bank: z.string().optional(), month: z.string().optional(), dir: z.string().optional(),
-  cat: z.string().optional(), tax: z.string().optional(), status: z.string().optional(),
+  cat: z.string().optional(), tax: z.string().optional(), status: z.string().optional(), q: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_authenticated/records")({
@@ -42,7 +42,7 @@ async function getRecords() {
   if (!membership) return null;
   const id = membership.business_id;
   const [biz, bills, txns] = await Promise.all([
-    supabase.from("businesses").select("plan, name").eq("id", id).single(),
+    supabase.from("businesses").select("plan, name, account_type").eq("id", id).single(),
     supabase.from("bills").select("id, business_id, vendor, invoice_no, bill_date, due_date, total, tax, category, status, file_path")
       .eq("business_id", id).order("bill_date", { ascending: false, nullsFirst: false }).limit(1000),
     supabase.from("transactions").select("id, business_id, bank_name, account_last4, txn_date, description, counterparty, direction, amount, category, tax_category, tax_deducted, source, note, status, bill_id")
@@ -55,7 +55,7 @@ async function getRecords() {
   const receivedFrom = new Set((txns.data as { bill_id: string | null; direction: string }[])
     .filter((t) => t.direction === "in" && t.bill_id).map((t) => t.bill_id));
   return {
-    role: membership.role, plan: biz.data.plan, name: biz.data.name,
+    role: membership.role, plan: biz.data.plan, name: biz.data.name, personal: biz.data.account_type === "personal",
     // Made-up sample bills (from "Try a sample bill") never count as records.
     bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path) && !receivedFrom.has(b.id)), transactions: txns.data as RecordTxn[],
   };
@@ -71,8 +71,9 @@ function RecordsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const query = useQuery({ queryKey: ["records"], queryFn: getRecords });
+  const labels = query.data?.personal ? { sales: "Income", expenses: "Spending" } : { sales: "Sales", expenses: "Expenses" };
   const sales = useMemo(() => (query.data?.transactions ?? []).filter((t) => t.direction === "in" && t.status !== "rejected"), [query.data]);
-  const tab = search.tab === "transactions" || search.tab === "sales" ? search.tab : "bills";
+  const tab = search.tab === "bank" || search.tab === "transactions" ? "bank" : search.tab === "sales" ? "sales" : "expenses";
   const setSearch = (patch: Partial<z.infer<typeof searchSchema>>) =>
     navigate({ to: ".", search: (prev) => {
       const next: Record<string, string> = {};
@@ -102,26 +103,24 @@ function RecordsPage() {
           <>
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
               <div className="min-w-0">
-                <h1 className="text-3xl font-bold tracking-tight">Records</h1>
-                <p className="mt-2 text-muted-foreground">Your expenses and sales, kept apart, in one place.</p>
+                <h1 className="text-3xl font-bold tracking-tight">{tab === "sales" ? labels.sales : tab === "expenses" ? labels.expenses : "Bank transactions"}</h1>
+                <p className="mt-2 text-muted-foreground">{tab === "sales" ? (query.data.personal ? "Allowance, pay and other money you received." : "Money your customers paid you.") : tab === "expenses" ? "Bills and receipts you paid or still need to pay." : "Everything from your bank statements and emails."}</p>
               </div>
               <ExportButton data={query.data} />
             </div>
-            <div role="tablist" data-tour="records-tabs" className="mt-8 flex gap-1 overflow-x-auto border-b border-border whitespace-nowrap">
-              {(["bills", "sales", "transactions"] as const).map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setSearch({ tab: t === "bills" ? undefined : t, dir: undefined })}
-                  className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium sm:px-4 ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-                  {t === "bills" ? `Expenses: bills (${query.data?.bills.length ?? 0})`
-                    : t === "sales" ? `Sales: money in (${sales.length})`
-                    : `All transactions (${query.data?.transactions.length ?? 0})`}
+            <div role="tablist" data-tour="records-tabs" className="mt-8 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-border">
+              {(["sales", "expenses", "bank"] as const).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setSearch({ tab: t, dir: undefined, q: undefined })}
+                  className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+                  {t === "sales" ? `${labels.sales} (${sales.length})` : t === "expenses" ? `${labels.expenses} (${query.data?.bills.length ?? 0})` : `Bank transactions (${query.data?.transactions.length ?? 0})`}
                 </button>
               ))}
             </div>
-            {tab === "bills"
-              ? <BillsTab bills={query.data.bills} search={search} setSearch={setSearch} />
+            {tab === "expenses"
+              ? <BillsTab bills={query.data.bills} search={search} setSearch={setSearch} title={labels.expenses} />
               : tab === "sales"
-                ? <TransactionsTab txns={sales} search={search} setSearch={setSearch} hideDirection />
-                : <TransactionsTab txns={query.data.transactions} search={search} setSearch={setSearch} />}
+                ? <TransactionsTab txns={sales} search={search} setSearch={setSearch} hideDirection title={labels.sales} personal={query.data.personal} />
+                : <TransactionsTab txns={query.data.transactions} search={search} setSearch={setSearch} title="Bank transactions" personal={query.data.personal} />}
           </>
         )}
       </main>
@@ -166,7 +165,7 @@ function Select({ label, value, options, onChange }: { label: string; value: str
 }
 const opts = (v: string[]) => v.map((x) => ({ value: x, label: x }));
 
-function BillsTab({ bills, search, setSearch }: TabProps & { bills: RecordBill[] }) {
+function BillsTab({ bills, search, setSearch, title }: TabProps & { bills: RecordBill[]; title: string }) {
   const [open, setOpen] = useState<RecordBill | null>(null);
   const filtered = useMemo(() => bills.filter((b) =>
     (!search.vendor || (b.vendor ?? "").toLowerCase().includes(search.vendor.toLowerCase())) &&
@@ -174,8 +173,12 @@ function BillsTab({ bills, search, setSearch }: TabProps & { bills: RecordBill[]
     (!search.bcat || b.category === search.bcat) &&
     (!search.bstatus || b.status === search.bstatus)), [bills, search]);
   const months = uniq(bills.map((b) => b.bill_date?.slice(0, 7) ?? null)).reverse();
+  const total = filtered.filter((b) => b.status === "paid" || b.status === "unpaid").reduce((sum, b) => sum + Number(b.total ?? 0), 0);
+  const unpaid = filtered.filter((b) => b.status === "unpaid").reduce((sum, b) => sum + Number(b.total ?? 0), 0);
+  if (bills.length === 0) return <EmptyTab text="No bills yet. Upload a photo of a bill or receipt and it shows up here." to="/upload" cta="Upload a bill" />;
   return (
     <section className="mt-6">
+      <TotalBar label={`${title}${search.bmonth ? ` in ${search.bmonth}` : ""}`} value={total} extra={unpaid ? `${money(unpaid)} still unpaid` : undefined} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <label className="col-span-2 block text-sm font-medium md:col-span-1">Vendor
           <input className={inputClass} type="search" placeholder="Search vendor" value={search.vendor ?? ""} onChange={(e) => setSearch({ vendor: e.target.value || undefined })} />
@@ -208,6 +211,24 @@ function BillsTab({ bills, search, setSearch }: TabProps & { bills: RecordBill[]
 function StatusPill({ status }: { status: string }) {
   const cls = status === "needs_review" ? "bg-review-soft text-review" : status === "paid" || status === "confirmed" ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground";
   return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{statusLabel(status)}</span>;
+}
+
+function TotalBar({ label, value, extra }: { label: string; value: number; extra?: string | undefined }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 rounded-xl bg-muted/60 px-4 py-3">
+      <p className="text-sm text-muted-foreground">Total {label.toLowerCase()}</p>
+      <p className="text-2xl font-bold">{money(value)}{extra && <span className="ml-2 text-sm font-normal text-muted-foreground">{extra}</span>}</p>
+    </div>
+  );
+}
+
+function EmptyTab({ text, to, cta }: { text: string; to: "/upload" | "/app" | "/statements"; cta: string }) {
+  return (
+    <div className="mt-6 rounded-xl border border-border px-5 py-10 text-center">
+      <p className="text-muted-foreground">{text}</p>
+      <Link to={to} className="mt-4 inline-block rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">{cta}</Link>
+    </div>
+  );
 }
 
 function Empty() {
@@ -279,8 +300,9 @@ function BillDialog({ bill, onClose, onChange }: { bill: RecordBill; onClose: ()
   );
 }
 
-function TransactionsTab({ txns, search, setSearch, hideDirection = false }: TabProps & { txns: RecordTxn[]; hideDirection?: boolean }) {
+function TransactionsTab({ txns, search, setSearch, hideDirection = false, title, personal }: TabProps & { txns: RecordTxn[]; hideDirection?: boolean; title: string; personal: boolean }) {
   const filtered = useMemo(() => txns.filter((t) =>
+    (!search.q || `${t.counterparty ?? ""} ${t.description ?? ""}`.toLowerCase().includes(search.q.toLowerCase())) &&
     (!search.bank || bankLabel(t) === search.bank) &&
     (!search.month || t.txn_date.startsWith(search.month)) &&
     (!search.dir || t.direction === search.dir) &&
@@ -290,8 +312,21 @@ function TransactionsTab({ txns, search, setSearch, hideDirection = false }: Tab
   const months = uniq(txns.map((t) => t.txn_date.slice(0, 7))).reverse();
   const cats = uniq(txns.map((t) => t.category));
   const taxes = uniq(txns.map((t) => t.tax_category));
+  const counted = filtered.filter((t) => t.status === "confirmed");
+  const inSum = counted.filter((t) => t.direction === "in").reduce((s2, t) => s2 + Number(t.amount), 0);
+  const outSum = counted.filter((t) => t.direction === "out").reduce((s2, t) => s2 + Number(t.amount), 0);
+  if (txns.length === 0) {
+    return hideDirection
+      ? <EmptyTab text={personal ? "No income recorded yet. Upload a payment receipt as \"Money I received\"." : "No sales yet. Record a sale on Home, or upload a payment receipt as \"Money I received\"."} to={personal ? "/upload" : "/app"} cta={personal ? "Add income" : "Record a sale"} />
+      : <EmptyTab text="No bank transactions yet. Upload a bank statement PDF and they appear here." to="/statements" cta="Upload a statement" />;
+  }
   return (
     <section className="mt-6">
+      <TotalBar label={`${title}${search.month ? ` in ${search.month}` : ""}`} value={hideDirection ? inSum : inSum - outSum}
+        extra={hideDirection ? `${counted.length} confirmed` : `${money(inSum)} in · ${money(outSum)} out`} />
+      <label className="mb-3 block text-sm font-medium">Search
+        <input className={inputClass} type="search" placeholder={hideDirection ? "Customer or note" : "Name or description"} value={search.q ?? ""} onChange={(e) => setSearch({ q: e.target.value || undefined })} />
+      </label>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Select label="Bank account" value={search.bank} options={opts(uniq(txns.map(bankLabel)))} onChange={(v) => setSearch({ bank: v })} />
         <Select label="Month" value={search.month} options={opts(months)} onChange={(v) => setSearch({ month: v })} />
