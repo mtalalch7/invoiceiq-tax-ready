@@ -49,7 +49,7 @@ export function SettingsLayout({
           <nav className="mt-6 flex flex-wrap gap-1 border-b border-border pb-3" aria-label="Settings">
             {owner && <Link to="/settings/plan" data-tour-nav="Plan" className={tabClass + hl("Plan")} activeProps={{ className: activeTabClass }}>Plan</Link>}
             {q.data.membership.role !== "tax_filer" && <Link to="/settings/bank-emails" data-tour-nav="Bank emails" className={tabClass + hl("Bank emails")} activeProps={{ className: activeTabClass }}>Bank emails</Link>}
-            {q.data.membership.role !== "tax_filer" && <Link to="/settings/chat-apps" data-tour-nav="Chat apps" className={tabClass + hl("Chat apps")} activeProps={{ className: activeTabClass }}>Chat apps</Link>}
+            {q.data.membership.role !== "tax_filer" && <Link to="/settings/chat-apps" data-tour-nav="WhatsApp" className={tabClass + hl("WhatsApp")} activeProps={{ className: activeTabClass }}>WhatsApp</Link>}
             {owner && <Link to="/settings/team" data-tour-nav="Team" className={tabClass + hl("Team")} activeProps={{ className: activeTabClass }}>Team</Link>}
             <Link to="/settings/account" className={tabClass} activeProps={{ className: activeTabClass }}>
               Account{!verified && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-review align-middle" aria-label="(not verified)" />}

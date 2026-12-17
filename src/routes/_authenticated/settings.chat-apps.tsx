@@ -1,19 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { MessageCircle, Send, Trash2 } from "lucide-react";
+import { MessageCircle, Trash2 } from "lucide-react";
 import { SettingsLayout } from "@/components/settings-layout";
 import { supabase } from "@/lib/supabase";
 import type { Workspace } from "@/lib/workspace";
-import { TELEGRAM_BOT, WHATSAPP_NUMBER, telegramLink, whatsappLink } from "@/lib/chat-channels";
+import { WHATSAPP_NUMBER, whatsappLink } from "@/lib/chat-channels";
 
 export const Route = createFileRoute("/_authenticated/settings/chat-apps")({
   head: () => ({
     meta: [
-      { title: "Chat apps — InvoiceIQ" },
-      { name: "description", content: "Send bills to InvoiceIQ on Telegram or WhatsApp." },
-      { property: "og:title", content: "Chat apps — InvoiceIQ" },
-      { property: "og:description", content: "Send bills to InvoiceIQ on Telegram or WhatsApp." },
+      { title: "WhatsApp — InvoiceIQ" },
+      { name: "description", content: "Send bills to InvoiceIQ on WhatsApp." },
+      { property: "og:title", content: "WhatsApp — InvoiceIQ" },
+      { property: "og:description", content: "Send bills to InvoiceIQ on WhatsApp." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -27,7 +27,7 @@ type Link = { channel: string; chat_id: string; display_name: string | null; cre
 
 function ChatAppsPage() {
   return (
-    <SettingsLayout title="Chat apps" intro="Send a photo of a bill on Telegram or WhatsApp, and it lands in your records like an upload.">
+    <SettingsLayout title="WhatsApp" intro="Send a photo of a bill on WhatsApp, and it lands in your records like an upload.">
       {(w) => (w.membership.role === "tax_filer" ? <p className={card}>Only the owner or accountant can see this.</p> : <ChatApps workspace={w} />)}
     </SettingsLayout>
   );
@@ -48,53 +48,38 @@ function ChatApps({ workspace }: { workspace: Workspace }) {
       const { error } = await supabase.from("chat_links" as never).delete().eq("channel", l.channel).eq("chat_id", l.chat_id);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Chat disconnected"); return qc.invalidateQueries({ queryKey: ["chat-links", business.id] }); },
+    onSuccess: () => { toast.success("Number disconnected"); return qc.invalidateQueries({ queryKey: ["chat-links", business.id] }); },
     onError: (e: Error) => { toast.error(e.message); },
   });
-  const tg = telegramLink(TELEGRAM_BOT, business.inbox_token);
   const wa = whatsappLink(WHATSAPP_NUMBER, business.inbox_token);
 
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 md:grid-cols-2">
-        <section className={card}>
-          <div className="flex items-center gap-2"><Send className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">Telegram</h2></div>
-          {tg ? (
-            <>
-              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Press Connect. Telegram opens our bot.</li>
-                <li>Press <b>Start</b>. The bot says which account it's linked to.</li>
-                <li>Send a photo of any bill or receipt. The bot replies with what it read.</li>
-              </ol>
-              <a href={tg} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Connect Telegram</a>
-            </>
-          ) : <p className="mt-3 text-sm text-muted-foreground">Coming soon.</p>}
-        </section>
-        <section className={card}>
-          <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">WhatsApp</h2></div>
-          {wa ? (
-            <>
-              <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-                <li>Press Connect. WhatsApp opens with a message ready.</li>
-                <li>Send that message as it is. We reply when you're linked.</li>
-                <li>Send a photo of any bill or receipt.</li>
-              </ol>
-              <p className="mt-2 text-xs text-muted-foreground">Test mode: only phone numbers we have added can use WhatsApp for now.</p>
-              <a href={wa} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Connect WhatsApp</a>
-            </>
-          ) : <p className="mt-3 text-sm text-muted-foreground">Coming soon.</p>}
-        </section>
-      </div>
       <section className={card}>
-        <h2 className="text-lg font-semibold">Connected chats</h2>
+        <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">Send bills on WhatsApp</h2></div>
+        {wa ? (
+          <>
+            <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+              <li>Press Connect. WhatsApp opens with a message ready. Send it as it is.</li>
+              <li>We reply when your number is linked to this account.</li>
+              <li>Send a photo of any bill or receipt. Add a caption if it isn't already paid: <b>"to pay"</b> for a bill you still owe, or <b>"received"</b> for money a customer paid you.</li>
+              <li>We reply with what we read, and it shows up in Records or Review like any upload.</li>
+            </ol>
+            <p className="mt-2 text-xs text-muted-foreground">Test mode: for now only phone numbers we have added can use WhatsApp.</p>
+            <a href={wa} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">Connect WhatsApp</a>
+          </>
+        ) : <p className="mt-3 text-sm text-muted-foreground">Coming soon.</p>}
+      </section>
+      <section className={card}>
+        <h2 className="text-lg font-semibold">Connected WhatsApp numbers</h2>
         {q.isPending ? <div className="mt-3 h-16 animate-pulse rounded-xl bg-muted" aria-label="Loading" />
           : q.data === null ? <p className="mt-2 text-sm text-muted-foreground">Chat apps aren't switched on yet.</p>
-          : q.data!.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No chats connected yet.</p>
+          : q.data!.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No numbers connected yet.</p>
           : (
             <ul className="mt-3 divide-y divide-border">
               {q.data!.map((l) => (
                 <li key={l.channel + l.chat_id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span><span className="font-medium capitalize">{l.channel}</span> · {l.display_name || "Chat"} <span className="text-muted-foreground">· since {new Date(l.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></span>
+                  <span><span className="font-medium">{l.display_name || "WhatsApp"}</span> · +{l.chat_id} <span className="text-muted-foreground">· since {new Date(l.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</span></span>
                   <button onClick={() => remove.mutate(l)} disabled={remove.isPending} aria-label={`Disconnect ${l.channel} chat`} className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" aria-hidden /></button>
                 </li>
               ))}
