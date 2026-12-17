@@ -187,3 +187,20 @@ export function incomeBySource(txns: HomeTxn[]) {
   return [...totals.entries()].map(([source, total]) => ({ source, total })).sort((a, b) => b.total - a.total);
 }
 
+
+/** Sales (money in) in a month: confirmed incoming transactions. */
+export function salesInMonth(txns: HomeTxn[], month: string): number {
+  return txns.filter((t) => confirmedIn(t) && monthKey(t.txn_date) === month).reduce((s, t) => s + Number(t.amount), 0);
+}
+
+/** Sales, expenses and profit for one month, kept apart so the owner sees both sides. */
+export function monthSummary(txns: HomeTxn[], bills: HomeBill[], month: string) {
+  const sales = salesInMonth(txns, month);
+  const expenses = spendInMonth(txns, bills, month);
+  return { sales, expenses, profit: sales - expenses };
+}
+
+/** Sales and expenses side by side for the last `count` months, oldest first. */
+export function salesVsExpensesByMonth(txns: HomeTxn[], bills: HomeBill[], today: Date, count = 6) {
+  return lastMonths(today, count).map((m) => ({ month: m, label: monthLabel(m), ...monthSummary(txns, bills, m) }));
+}

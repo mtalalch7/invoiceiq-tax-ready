@@ -11,7 +11,7 @@ import { loadHomeData, type HomeData } from "@/lib/home-data";
 import type { Workspace } from "@/lib/workspace";
 import { formatPkr, isOwner, readsUsedThisMonth } from "@/lib/settings";
 import {
-  cashRunway, dueSoon, goalMonthlyNeed, isoDate, niceDate, recurringPayments, spendByCategory, spendInMonth, studentRunway,
+  cashRunway, dueSoon, goalMonthlyNeed, isoDate, niceDate, monthSummary, recurringPayments, spendByCategory, studentRunway,
 } from "@/lib/insights";
 
 const card = "rounded-2xl border border-border bg-card p-5";
@@ -70,7 +70,7 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
   const { business } = workspace;
   const due = dueSoon(data.bills, today, 7);
   const month = isoDate(today).slice(0, 7);
-  const spend = spendInMonth(data.txns, data.bills, month);
+  const sum = monthSummary(data.txns, data.bills, month);
   const used = readsUsedThisMonth(business.month_usage, business.usage_month);
   const runway = cashRunway(business.cash_balance, data.bills, today, 14);
   const todayIso = isoDate(today);
@@ -83,11 +83,14 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
           <p className={`mt-1 text-3xl font-bold ${data.reviewCount ? "text-review" : ""}`}>{data.reviewCount}</p>
           <p className="mt-1 text-xs text-muted-foreground">{data.reviewCount ? "Tap to check them" : "All clear"}</p>
         </Link>
-        <div className={card}>
-          <p className="text-sm text-muted-foreground">Spent this month</p>
-          <p className="mt-1 text-3xl font-bold">{formatPkr(spend)}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Bills and bank payments you've confirmed</p>
-        </div>
+        <Link to="/insights" className={`${card} hover:border-primary`} aria-label={`This month: sales ${formatPkr(sum.sales)}, expenses ${formatPkr(sum.expenses)}, ${sum.profit < 0 ? "loss" : "profit"} ${formatPkr(Math.abs(sum.profit))}`}>
+          <p className="text-sm text-muted-foreground">This month</p>
+          <dl className="mt-2 space-y-1 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Sales (money in)</dt><dd className="font-semibold text-primary">{formatPkr(sum.sales)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Expenses (money out)</dt><dd className="font-semibold">{formatPkr(sum.expenses)}</dd></div>
+            <div className="flex justify-between gap-3 border-t border-border pt-1"><dt className="font-medium">{sum.profit < 0 ? "Loss" : "Profit"}</dt><dd className={`text-lg font-bold ${sum.profit < 0 ? "text-destructive" : ""}`}>{formatPkr(Math.abs(sum.profit))}</dd></div>
+          </dl>
+        </Link>
         <UsageCard used={used} limit={data.monthlyReads} />
       </div>
 

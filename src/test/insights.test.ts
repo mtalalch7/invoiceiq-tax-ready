@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   cashRunway, dueSoon, goalMonthlyNeed, incomeBySource, nextAllowance, recurringPayments, spendByCategory, spendInMonth,
-  studentRunway, topCounterparties, isoDate, type HomeBill, type HomeTxn,
+  studentRunway, topCounterparties, isoDate, monthSummary, salesVsExpensesByMonth, type HomeBill, type HomeTxn,
 } from "@/lib/insights";
 import { askAnswer, askError } from "@/lib/ask";
 
@@ -81,5 +81,24 @@ describe("ask", () => {
   it("shows the workflow's own error for 4xx", () => {
     expect(askError(403, { error: "Only owners can ask." })).toBe("Only owners can ask.");
     expect(askError(500, { error: "stack trace" })).toBe("The assistant couldn't answer right now. Please try again.");
+  });
+});
+
+describe("sales vs expenses", () => {
+  it("keeps sales and expenses apart and works out profit", () => {
+    const txns = [
+      txn({ direction: "in", amount: 50000 }),
+      txn({ direction: "in", amount: 5000, status: "needs_review" }),
+      txn({ direction: "out", amount: 12000 }),
+      txn({ direction: "in", amount: 9000, txn_date: "2026-11-20" }),
+    ];
+    const bills = [bill({ total: 8000 })];
+    expect(monthSummary(txns, bills, "2026-12")).toEqual({ sales: 50000, expenses: 20000, profit: 30000 });
+    const rows = salesVsExpensesByMonth(txns, bills, today, 2);
+    expect(rows.map((r) => [r.month, r.sales, r.expenses])).toEqual([["2026-11", 9000, 0], ["2026-12", 50000, 20000]]);
+  });
+
+  it("shows a loss as negative profit", () => {
+    expect(monthSummary([txn({ direction: "out", amount: 3000 })], [], "2026-12").profit).toBe(-3000);
   });
 });

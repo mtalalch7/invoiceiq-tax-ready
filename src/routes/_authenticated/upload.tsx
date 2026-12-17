@@ -427,7 +427,7 @@ function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; on
               <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Check it now</Link>
             )}
             {item.status === "saved" && (
-              <Link to="/records" search={item.kind === "received" ? { tab: "transactions", dir: "in" } : item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">
+              <Link to="/records" search={item.kind === "received" ? { tab: "sales" } : item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">
                 View in Records
               </Link>
             )}

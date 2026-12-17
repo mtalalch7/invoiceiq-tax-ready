@@ -100,11 +100,11 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     },
     {
       path: "/records", nav: "Records", target: "records-tabs", title: "All your records",
-      body: "Bills are on the first tab, and money in and out is under Transactions. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel.",
+      body: "Expenses (your bills) are on the first tab and Sales (money you received) on the second, so the two never mix. Every bank entry is under All transactions. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel.",
     },
     {
       path: "/insights", nav: "Insights", target: "nav:Insights", title: "Insights",
-      body: "Friendly charts of where your money goes: by month, by category, your biggest shops and payments that repeat.",
+      body: "Your sales and expenses side by side each month, with profit, plus where your money goes by category and your biggest shops.",
     },
     {
       path: "/statements", nav: "Statements", target: "nav:Statements", title: "Bank statements",

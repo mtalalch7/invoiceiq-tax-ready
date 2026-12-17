@@ -71,7 +71,8 @@ function RecordsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const query = useQuery({ queryKey: ["records"], queryFn: getRecords });
-  const tab = search.tab === "transactions" ? "transactions" : "bills";
+  const sales = useMemo(() => (query.data?.transactions ?? []).filter((t) => t.direction === "in" && t.status !== "rejected"), [query.data]);
+  const tab = search.tab === "transactions" || search.tab === "sales" ? search.tab : "bills";
   const setSearch = (patch: Partial<z.infer<typeof searchSchema>>) =>
     navigate({ to: ".", search: (prev) => {
       const next: Record<string, string> = {};
@@ -102,21 +103,25 @@ function RecordsPage() {
             <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
               <div className="min-w-0">
                 <h1 className="text-3xl font-bold tracking-tight">Records</h1>
-                <p className="mt-2 text-muted-foreground">Your bills and bank transactions in one place.</p>
+                <p className="mt-2 text-muted-foreground">Your expenses and sales, kept apart, in one place.</p>
               </div>
               <ExportButton data={query.data} />
             </div>
-            <div role="tablist" data-tour="records-tabs" className="mt-8 flex gap-1 border-b border-border">
-              {(["bills", "transactions"] as const).map((t) => (
-                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setSearch({ tab: t === "bills" ? undefined : t })}
-                  className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
-                  {t === "bills" ? `Bills (${query.data?.bills.length ?? 0})` : `Transactions (${query.data?.transactions.length ?? 0})`}
+            <div role="tablist" data-tour="records-tabs" className="mt-8 flex gap-1 overflow-x-auto border-b border-border whitespace-nowrap">
+              {(["bills", "sales", "transactions"] as const).map((t) => (
+                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setSearch({ tab: t === "bills" ? undefined : t, dir: undefined })}
+                  className={`-mb-px border-b-2 px-3 py-2.5 text-sm font-medium sm:px-4 ${tab === t ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"}`}>
+                  {t === "bills" ? `Expenses: bills (${query.data?.bills.length ?? 0})`
+                    : t === "sales" ? `Sales: money in (${sales.length})`
+                    : `All transactions (${query.data?.transactions.length ?? 0})`}
                 </button>
               ))}
             </div>
             {tab === "bills"
               ? <BillsTab bills={query.data.bills} search={search} setSearch={setSearch} />
-              : <TransactionsTab txns={query.data.transactions} search={search} setSearch={setSearch} />}
+              : tab === "sales"
+                ? <TransactionsTab txns={sales} search={search} setSearch={setSearch} hideDirection />
+                : <TransactionsTab txns={query.data.transactions} search={search} setSearch={setSearch} />}
           </>
         )}
       </main>
@@ -274,7 +279,7 @@ function BillDialog({ bill, onClose, onChange }: { bill: RecordBill; onClose: ()
   );
 }
 
-function TransactionsTab({ txns, search, setSearch }: TabProps & { txns: RecordTxn[] }) {
+function TransactionsTab({ txns, search, setSearch, hideDirection = false }: TabProps & { txns: RecordTxn[]; hideDirection?: boolean }) {
   const filtered = useMemo(() => txns.filter((t) =>
     (!search.bank || bankLabel(t) === search.bank) &&
     (!search.month || t.txn_date.startsWith(search.month)) &&
@@ -290,7 +295,7 @@ function TransactionsTab({ txns, search, setSearch }: TabProps & { txns: RecordT
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Select label="Bank account" value={search.bank} options={opts(uniq(txns.map(bankLabel)))} onChange={(v) => setSearch({ bank: v })} />
         <Select label="Month" value={search.month} options={opts(months)} onChange={(v) => setSearch({ month: v })} />
-        <Select label="Direction" value={search.dir} options={[{ value: "in", label: "Money in" }, { value: "out", label: "Money out" }]} onChange={(v) => setSearch({ dir: v })} />
+        {!hideDirection && <Select label="Direction" value={search.dir} options={[{ value: "in", label: "Money in" }, { value: "out", label: "Money out" }]} onChange={(v) => setSearch({ dir: v })} />}
         <Select label="Category" value={search.cat} options={opts(cats)} onChange={(v) => setSearch({ cat: v })} />
         <Select label="Tax category" value={search.tax} options={opts(taxes)} onChange={(v) => setSearch({ tax: v })} />
         <Select label="Status" value={search.status} options={uniq(txns.map((t) => t.status)).map((s) => ({ value: s, label: statusLabel(s) }))} onChange={(v) => setSearch({ status: v })} />

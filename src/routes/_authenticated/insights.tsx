@@ -1,14 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Upload } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { AskPanel } from "@/components/ask-panel";
 import { useWorkspace } from "@/lib/workspace";
 import { loadHomeData } from "@/lib/home-data";
 import { formatPkr } from "@/lib/settings";
-import { incomeBySource, isoDate, spendByCategory, spendByMonth, topCounterparties, lastMonths } from "@/lib/insights";
+import { incomeBySource, isoDate, monthSummary, salesVsExpensesByMonth, spendByCategory, spendByMonth, topCounterparties, lastMonths } from "@/lib/insights";
 
 export const Route = createFileRoute("/_authenticated/insights")({
   head: () => ({
@@ -44,11 +44,16 @@ function InsightsPage() {
       monthly: spendByMonth(txns, bills, today, 6, category || undefined),
       payees: topCounterparties(txns, bills, 6),
       income: incomeBySource(txns).slice(0, 6),
+      flow: salesVsExpensesByMonth(txns, bills, today, 6),
+      thisMonth: monthSummary(txns, bills, isoDate(today).slice(0, 7)),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.data, category]);
 
   const hasData = view && (view.monthly.some((m) => m.total > 0) || view.payees.length > 0 || view.income.length > 0);
+  const business = biz?.account_type !== "personal";
+  const inLabel = business ? "Sales" : "Money in";
+  const outLabel = business ? "Expenses" : "Money out";
 
   return (
     <div className="min-h-screen bg-background font-sans text-foreground">
@@ -56,7 +61,7 @@ function InsightsPage() {
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-16 pt-8 sm:px-5">
         <div>
           <p className="text-sm font-medium text-primary">Insights</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">Where your money goes</h1>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">{business ? "Sales and expenses" : "Where your money goes"}</h1>
           <p className="mt-2 text-muted-foreground">Built only from bills and bank records you've confirmed.</p>
         </div>
 
@@ -74,15 +79,49 @@ function InsightsPage() {
           </div>
         ) : (
           <>
+            <section className={card} aria-labelledby="flow-title">
+              <h2 id="flow-title" className="text-lg font-semibold">{inLabel} vs {outLabel.toLowerCase()}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Money coming in and money going out, kept apart.</p>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <Tile label={`${inLabel} this month`} value={formatPkr(view!.thisMonth.sales)} tone="text-primary" />
+                <Tile label={`${outLabel} this month`} value={formatPkr(view!.thisMonth.expenses)} />
+                <Tile label={view!.thisMonth.profit < 0 ? "Loss this month" : "Profit this month"} value={formatPkr(Math.abs(view!.thisMonth.profit))} tone={view!.thisMonth.profit < 0 ? "text-destructive" : ""} />
+              </div>
+              <div className="mt-5 h-64" role="img" aria-label={`${inLabel} and ${outLabel.toLowerCase()} by month: ${view!.flow.map((m) => `${m.label} ${formatPkr(m.sales)} in, ${formatPkr(m.expenses)} out`).join("; ")}`}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={view!.flow} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} />
+                    <YAxis tickLine={false} axisLine={false} width={64} tick={{ fill: "var(--muted-foreground)", fontSize: 12 }} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+                    <Tooltip
+                      cursor={{ fill: "var(--muted)" }}
+                      formatter={(v: number, name: string) => [formatPkr(v), name]}
+                      contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--popover-foreground)", fontSize: 12 }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: 12 }} />
+                    <Bar dataKey="sales" name={inLabel} fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                    <Bar dataKey="expenses" name={outLabel} fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              <details className="mt-3 text-sm">
+                <summary className="cursor-pointer text-muted-foreground">Show as table</summary>
+                <table className="mt-2 w-full max-w-md">
+                  <thead><tr className="text-left text-muted-foreground"><th className="py-1 font-normal">Month</th><th className="py-1 text-right font-normal">{inLabel}</th><th className="py-1 text-right font-normal">{outLabel}</th><th className="py-1 text-right font-normal">Profit</th></tr></thead>
+                  <tbody>{view!.flow.map((m) => <tr key={m.month}><td className="py-1">{m.label}</td><td className="py-1 text-right">{formatPkr(m.sales)}</td><td className="py-1 text-right">{formatPkr(m.expenses)}</td><td className={`py-1 text-right ${m.profit < 0 ? "text-destructive" : ""}`}>{m.profit < 0 ? "−" : ""}{formatPkr(Math.abs(m.profit))}</td></tr>)}</tbody>
+                </table>
+              </details>
+            </section>
+
             {view!.monthly.every((m) => m.total === 0) && !category ? (
               <section className={card}>
-                <h2 className="text-lg font-semibold">Spending by month</h2>
+                <h2 className="text-lg font-semibold">{outLabel} by month</h2>
                 <p className="mt-2 text-sm text-muted-foreground">No confirmed spending in the last 6 months, so there is no chart yet. <Link to="/upload" className="font-medium text-primary underline">Upload a recent bill</Link></p>
               </section>
             ) : (
             <section className={card}>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-lg font-semibold">Spending by month</h2>
+                <h2 className="text-lg font-semibold">{outLabel} by month</h2>
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">Category
                   <select className="rounded-md border border-input bg-background px-2 py-1.5 text-sm text-foreground" value={category} onChange={(e) => setCategory(e.target.value)}>
                     <option value="">All categories</option>
@@ -116,7 +155,7 @@ function InsightsPage() {
 
             <div className="grid gap-4 md:grid-cols-2">
               <BarList title="Who you pay most" rows={view!.payees.map((p) => ({ name: p.name, total: p.total }))} empty="No payments yet." />
-              <BarList title="Money in, by source" rows={view!.income.map((i) => ({ name: i.source, total: i.total }))} empty="No money in recorded yet." />
+              <BarList title={`${inLabel}, by source`} rows={view!.income.map((i) => ({ name: i.source, total: i.total }))} empty="No money in recorded yet." />
             </div>
             <p className="text-xs text-muted-foreground">Figures up to {isoDate(today)}.</p>
           </>
@@ -124,6 +163,15 @@ function InsightsPage() {
 
         {w.data && w.data.membership.role !== "tax_filer" && <AskPanel />}
       </main>
+    </div>
+  );
+}
+
+function Tile({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-xl bg-muted/50 p-4">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className={`mt-1 text-2xl font-bold ${tone}`}>{value}</p>
     </div>
   );
 }
