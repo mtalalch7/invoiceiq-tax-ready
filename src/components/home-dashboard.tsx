@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, Check, ClipboardCheck, Plus, Target, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
+import { budgetWins, goalMilestone, loggingStreak, noSpendDays } from "@/lib/progress";
 import { AskPanel } from "@/components/ask-panel";
 import { WelcomeTour } from "@/components/welcome-tour";
 import { ClientFile } from "@/components/client-file";
@@ -252,6 +253,8 @@ function StudentHome({ workspace, data }: { workspace: Workspace; data: HomeData
         <CashBalanceForm workspace={workspace} />
       </section>
 
+      <ProgressCard data={data} budget={budget} />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Link to="/records" search={{ tab: "sales" }} className={`${card} block hover:border-primary`}>
           <p className="text-sm text-muted-foreground">Income this month</p>
@@ -420,6 +423,59 @@ function GoalsCard({ workspace, goals }: { workspace: Workspace; goals: HomeData
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block text-xs font-medium text-muted-foreground">{label}<span className="mt-1 block">{children}</span></label>;
+}
+
+/** "Your progress" for students: earned only from their own records. */
+function ProgressCard({ data, budget }: { data: HomeData; budget: number | null }) {
+  const today = new Date();
+  const streak = loggingStreak(data.txns, data.bills, today);
+  const wins = budgetWins(data.txns, data.bills, budget, today);
+  const free = noSpendDays(data.txns, data.bills, today);
+  const goals = data.goals.map((g) => ({ g, m: goalMilestone(g) }));
+  const nextGoal = goals.filter((x) => x.m.next != null).sort((a, b) => b.m.pct - a.m.pct)[0];
+  const lastMonthWin = wins.includes(monthLabelKey(today, -1));
+  return (
+    <section className={card} aria-labelledby="progress-title">
+      <h2 id="progress-title" className="text-lg font-semibold">Your progress</h2>
+      <div className="mt-3 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl bg-muted/60 p-4">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Flame className="h-4 w-4 text-review" aria-hidden />Logging streak</p>
+          <p className="mt-1 text-2xl font-bold">{streak.weeks} {streak.weeks === 1 ? "week" : "weeks"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {streak.broken ? "Your streak reset. No worries: add one record this week to start again." : streak.weeks ? "Weeks in a row with at least one record." : "Add a record this week to start a streak."}
+          </p>
+        </div>
+        <div className="rounded-xl bg-muted/60 p-4">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Leaf className="h-4 w-4 text-primary" aria-hidden />No-spend days</p>
+          <p className="mt-1 text-2xl font-bold">{free} <span className="text-base font-normal text-muted-foreground">of {today.getDate()} this month</span></p>
+          <p className="mt-1 text-xs text-muted-foreground">Days with nothing spent.</p>
+        </div>
+        <div className="rounded-xl bg-muted/60 p-4">
+          <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Award className="h-4 w-4 text-primary" aria-hidden />Budget wins</p>
+          <p className="mt-1 text-2xl font-bold">{wins.length}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {!budget ? "Set a monthly budget to earn these." : lastMonthWin ? "You stayed under budget last month. Nice." : "Months you stayed under budget (last 6)."}
+          </p>
+        </div>
+      </div>
+      {goals.length > 0 && (
+        <ul className="mt-4 flex flex-wrap gap-2" aria-label="Goal milestones">
+          {goals.filter((x) => x.m.reached > 0).map(({ g, m }) => (
+            <li key={g.id} className="animate-in zoom-in-50 fade-in duration-500 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground motion-reduce:animate-none">
+              <Target className="h-3.5 w-3.5" aria-hidden /> {g.name}: {m.reached === 100 ? "reached!" : `${m.reached}% saved`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {nextGoal && (
+        <p className="mt-3 text-sm text-muted-foreground">Next milestone: <span className="font-medium text-foreground">{nextGoal.g.name}</span> at {nextGoal.m.next}% (now {nextGoal.m.pct}%).</p>
+      )}
+    </section>
+  );
+}
+
+function monthLabelKey(today: Date, offset: number): string {
+  return isoDate(new Date(today.getFullYear(), today.getMonth() + offset, 1)).slice(0, 7);
 }
 
 export function ordinal(n: number): string {
