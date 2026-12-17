@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
+import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
 import { loadMembership, type Membership } from "@/lib/workspace";
@@ -94,7 +95,7 @@ function UploadPage() {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }
 
-  async function extractBill(id: string, filePath: string, docKind: DocKind) {
+  async function extractBill(id: string, filePath: string, docKind: DocKind, pdf?: File) {
     updateItem(id, { status: "reading", message: null, retry: true });
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), EXTRACTION_TIMEOUT_MS);
@@ -114,6 +115,24 @@ function UploadPage() {
         try { payload = JSON.parse(text); } catch { payload = text; }
       }
       if (!response.ok) {
+        if (response.status === 422 && pdf && businessId) {
+          // A scanned PDF has no text: turn its first page into a photo and read that instead.
+          updateItem(id, { status: "reading", message: "This PDF is a scan, so we're reading it as a photo…" });
+          try {
+            const image = await pdfFirstPageToJpeg(pdf);
+            const imagePath = `${businessId}/${crypto.randomUUID()}.jpg`;
+            const up = await supabase.storage.from("bills").upload(imagePath, image, { contentType: "image/jpeg", upsert: false });
+            if (up.error) throw up.error;
+            await supabase.storage.from("bills").remove([filePath]);
+            updateItem(id, { filePath: imagePath });
+            window.clearTimeout(timeout);
+            await extractBill(id, imagePath, docKind);
+            return;
+          } catch {
+            updateItem(id, readErrorFor(response.status, payload));
+            return;
+          }
+        }
         updateItem(id, readErrorFor(response.status, payload));
         return;
       }
@@ -179,7 +198,7 @@ function UploadPage() {
       updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}`, retry: false });
       return;
     }
-    await extractBill(id, filePath, docKind);
+    await extractBill(id, filePath, docKind, extension === "pdf" && !sample ? file : undefined);
   }
 
   async function settleKind(item: UploadItem, docKind: DocKind) {
