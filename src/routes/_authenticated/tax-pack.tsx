@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AlertTriangle, Check, Circle, Download, FileText, Lock, Mail, Send, Trash2, Upload } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
+import { DownloadButton, FilerDocuments, ReadinessCard, documentLinks, loadTaxYear } from "@/components/tax-file";
 import { supabase } from "@/lib/supabase";
 import { useWorkspace, type Workspace } from "@/lib/workspace";
 import { downloadRecordsWorkbook, exportLocked, type RecordBill, type RecordTxn } from "@/lib/records";
@@ -36,26 +37,6 @@ export const Route = createFileRoute("/_authenticated/tax-pack")({
 
 const card = "rounded-2xl border border-border bg-card p-5";
 const inputClass = "w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-hidden focus:ring-2 focus:ring-ring";
-
-async function loadTaxYear(businessId: string, ty: number) {
-  const { start, end } = taxYearRange(ty);
-  const [bills, txns, statements, accounts] = await Promise.all([
-    supabase.from("bills").select("id, business_id, vendor, invoice_no, bill_date, due_date, total, tax, category, status, file_path")
-      .eq("business_id", businessId).gte("bill_date", start).lte("bill_date", end).limit(5000),
-    supabase.from("transactions").select("id, business_id, bank_name, account_last4, txn_date, description, counterparty, direction, amount, category, tax_category, tax_deducted, source, note, status")
-      .eq("business_id", businessId).gte("txn_date", start).lte("txn_date", end).order("txn_date").limit(10000),
-    supabase.from("statements").select("id, bank_name, account_last4, period_start, period_end, received_at, status, file_path").eq("business_id", businessId),
-    supabase.from("bank_accounts").select("id, bank_name, account_last4, nickname").eq("business_id", businessId),
-  ]);
-  if (bills.error) throw bills.error;
-  if (txns.error) throw txns.error;
-  return {
-    bills: (bills.data ?? []) as RecordBill[],
-    txns: (txns.data ?? []) as RecordTxn[],
-    statements: (statements.data ?? []) as StatementRow[],
-    accounts: accounts.error ? [] : ((accounts.data ?? []) as BankAccountRow[]),
-  };
-}
 
 function TaxPackPage() {
   const w = useWorkspace();
@@ -97,9 +78,9 @@ function TaxPack({ workspace }: { workspace: Workspace }) {
 
       {q.isPending ? <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-label="Loading" />
         : q.isError ? <p className="rounded-xl border border-destructive p-5 text-destructive">We couldn't load this tax year. Please refresh.</p>
-        : <Checklist ty={ty} data={q.data} today={today} />}
+        : <ReadinessCard workspace={workspace} ty={ty} data={q.data} today={today} />}
 
-      {q.data && <FilerDocuments workspace={workspace} ty={ty} txns={q.data.txns} />}
+      {q.data && <FilerDocuments workspace={workspace} ty={ty} />}
 
       {locked ? (
         <div className={`${card} flex flex-wrap items-center justify-between gap-3`}>
@@ -118,62 +99,6 @@ function TaxPack({ workspace }: { workspace: Workspace }) {
         </>
       )}
     </>
-  );
-}
-
-function Checklist({ ty, data, today }: { ty: number; data: Awaited<ReturnType<typeof loadTaxYear>>; today: Date }) {
-  const grid = statementGrid(data.statements.filter((s) => s.status !== "failed"), data.accounts, ty, today);
-  const gaps = missingMonths(grid);
-  const reviewBills = data.bills.filter((b) => b.status === "needs_review").length;
-  const reviewTxns = data.txns.filter((t) => t.status === "needs_review").length;
-  const included = data.txns.filter((t) => t.status === "confirmed" && inTaxYear(t.txn_date, ty));
-  const billsIncluded = data.bills.filter((b) => b.status === "unpaid" || b.status === "paid");
-  const taxDeducted = included.reduce((s, t) => s + Number(t.tax_deducted ?? 0), 0);
-  const review = reviewBills + reviewTxns;
-
-  return (
-    <section className={card} data-tour="tax-checklist">
-      <h2 className="text-lg font-semibold">Is everything ready?</h2>
-      <ul className="mt-3 space-y-3 text-sm">
-        {gaps.length === 0 ? (
-          <Item ok={false}>No bank statements yet. Forward your bank emails, or upload statements on the <Link to="/statements" className="font-medium text-primary underline">Statements</Link> page.</Item>
-        ) : gaps.map((g) => (
-          <Item key={g.label} ok={g.missing.length === 0 && g.locked.length === 0}>
-            <span className="font-medium">{g.label}:</span>{" "}
-            {g.missing.length === 0 && g.locked.length === 0 ? "all months so far received"
-              : [g.missing.length ? `missing ${g.missing.join(", ")}` : "", g.locked.length ? `locked ${g.locked.join(", ")}` : ""].filter(Boolean).join("; ")}
-          </Item>
-        ))}
-        <Item ok={review === 0}>
-          {review === 0 ? "Nothing waiting for review" : <>{review} {review === 1 ? "item needs" : "items need"} review. <Link to="/review" className="font-medium text-primary underline">Review now</Link></>}
-        </Item>
-        <Item ok={included.length + billsIncluded.length > 0}>
-          {included.length} bank {included.length === 1 ? "transaction" : "transactions"} and {billsIncluded.length} {billsIncluded.length === 1 ? "bill" : "bills"} included{taxDeducted ? `; tax deducted ${formatPkr(taxDeducted)}` : ""}
-        </Item>
-      </ul>
-    </section>
-  );
-}
-
-function Item({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-  return (
-    <li className="flex items-start gap-2">
-      {ok ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review" aria-hidden />}
-      <span>{children}</span>
-    </li>
-  );
-}
-
-function DownloadButton({ ty, bills, txns }: { ty: number; bills: RecordBill[]; txns: RecordTxn[] }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      onClick={async () => { setBusy(true); try { await downloadRecordsWorkbook(bills, txns, `InvoiceIQ-tax-year-${ty}.xlsx`); } finally { setBusy(false); } }}
-      disabled={busy}
-      className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted disabled:opacity-60"
-    >
-      <Download className="h-4 w-4" aria-hidden /> {busy ? "Preparing…" : "Download Excel"}
-    </button>
   );
 }
 
@@ -302,132 +227,3 @@ function InviteFiler({ workspace }: { workspace: Workspace }) {
   );
 }
 
-async function loadFilerDocs(businessId: string, ty: number): Promise<FilerDoc[] | null> {
-  const { data, error } = await supabase.from("filer_documents").select("id, business_id, tax_year, kind, file_path, file_name, created_at")
-    .eq("business_id", businessId).eq("tax_year", ty).order("created_at");
-  if (error) return null; // table not set up yet
-  return (data ?? []) as FilerDoc[];
-}
-
-/** Signed links (7 days) for this year's filer documents and statement PDFs. */
-async function documentLinks(businessId: string, ty: number, statements: StatementRow[]) {
-  const seconds = LINK_DAYS * 24 * 3600;
-  const links: { label: string; url: string }[] = [];
-  const docs = (await loadFilerDocs(businessId, ty)) ?? [];
-  for (const d of docs) {
-    const { data, error } = await supabase.storage.from(FILER_DOC_BUCKET).createSignedUrl(d.file_path, seconds);
-    if (error) throw error;
-    const kind = docKindLabel(d.kind);
-    links.push({ label: `${kind}: ${d.file_name}`, url: data.signedUrl });
-  }
-  const { start, end } = taxYearRange(ty);
-  for (const s of statementsForYear(statements, start, end)) {
-    const { data, error } = await supabase.storage.from("statements").createSignedUrl(s.file_path!, seconds);
-    if (error) throw error;
-    const period = [s.period_start, s.period_end].filter(Boolean).join(" to ");
-    links.push({ label: `Bank statement: ${[s.bank_name, s.account_last4 ? `••${s.account_last4}` : ""].filter(Boolean).join(" ")}${period ? ` (${period})` : ""}`, url: data.signedUrl });
-  }
-  return links;
-}
-
-const docKindLabel = (kind: string) =>
-  kind === "salary_certificate" ? "Salary certificate" : kind === "tax_deduction_certificate" ? "Tax deduction certificate" : kind === "property_documents" ? "Property documents" : "Document";
-
-function FilerDocuments({ workspace, ty, txns }: { workspace: Workspace; ty: number; txns: RecordTxn[] }) {
-  const { business, membership } = workspace;
-  const canEdit = membership.role === "owner" || membership.role === "accountant";
-  const qc = useQueryClient();
-  const key = ["filer-docs", business.id, ty];
-  const q = useQuery({ queryKey: key, queryFn: () => loadFilerDocs(business.id, ty) });
-  const [error, setError] = useState<string | null>(null);
-
-  const upload = useMutation({
-    mutationFn: async ({ kind, file }: { kind: FilerDocKind; file: File }) => {
-      const invalid = validateFilerDoc(file);
-      if (invalid) throw new Error(invalid);
-      const path = `${business.id}/${crypto.randomUUID()}.${fileExtension(file.name)}`;
-      const up = await supabase.storage.from(FILER_DOC_BUCKET).upload(path, file, { contentType: file.type || undefined, upsert: false });
-      if (up.error) throw up.error;
-      const ins = await supabase.from("filer_documents").insert({ business_id: business.id, tax_year: ty, kind, file_path: path, file_name: file.name.slice(0, 200) });
-      if (ins.error) { await supabase.storage.from(FILER_DOC_BUCKET).remove([path]); throw ins.error; }
-    },
-    onMutate: () => setError(null),
-    onError: (e: Error) => setError(e.message),
-    onSuccess: () => { toast.success("Document uploaded"); return qc.invalidateQueries({ queryKey: key }); },
-  });
-
-  const remove = useMutation({
-    mutationFn: async (d: FilerDoc) => {
-      const del = await supabase.from("filer_documents").delete().eq("id", d.id);
-      if (del.error) throw del.error;
-      await supabase.storage.from(FILER_DOC_BUCKET).remove([d.file_path]);
-    },
-    onError: (e: Error) => setError(e.message),
-    onSuccess: () => { toast.success("Document removed"); return qc.invalidateQueries({ queryKey: key }); },
-  });
-
-  async function open(d: FilerDoc) {
-    const { data, error: e } = await supabase.storage.from(FILER_DOC_BUCKET).createSignedUrl(d.file_path, 3600);
-    if (e) { setError(e.message); return; }
-    window.open(data.signedUrl, "_blank", "noopener");
-  }
-
-  return (
-    <section className={card} data-tour="filer-docs">
-      <h2 className="text-lg font-semibold">Documents for your filer</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Your filer may also need these documents along with your bank records.</p>
-      {q.isPending ? <div className="mt-4 h-24 animate-pulse rounded-xl bg-muted" aria-label="Loading" />
-        : q.data === null ? <p className="mt-4 rounded-md border border-border p-3 text-sm text-muted-foreground">Document uploads aren't switched on yet.</p>
-        : (
-          <ul className="mt-4 divide-y divide-border">
-            {docChecklist(q.data ?? [], txns).map((item) => {
-              const files = (q.data ?? []).filter((d) => d.kind === item.kind);
-              return (
-                <li key={item.kind} className="py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-2">
-                      {item.status === "uploaded" ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                        : item.status === "needed" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-review" aria-hidden />
-                        : <Circle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
-                      <div>
-                        <p className="text-sm font-medium">
-                          {item.label}{" "}
-                          <span className={`text-xs font-normal ${item.status === "needed" ? "text-review" : "text-muted-foreground"}`}>
-                            {item.status === "uploaded" ? `· ${item.count} uploaded` : item.status === "needed" ? "· needed for your records" : "· if it applies"}
-                          </span>
-                        </p>
-                        <p className="mt-0.5 max-w-xl text-sm text-muted-foreground">{item.hint}</p>
-                      </div>
-                    </div>
-                    {canEdit && (
-                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
-                        <Upload className="h-4 w-4" aria-hidden /> {upload.isPending && upload.variables?.kind === item.kind ? "Uploading…" : "Upload"}
-                        <input type="file" accept={FILER_DOC_ACCEPT} className="sr-only" disabled={upload.isPending}
-                          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload.mutate({ kind: item.kind, file: f }); }} />
-                      </label>
-                    )}
-                  </div>
-                  {files.length > 0 && (
-                    <ul className="ml-6 mt-2 space-y-1">
-                      {files.map((d) => (
-                        <li key={d.id} className="flex items-center gap-2 text-sm">
-                          <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                          <button onClick={() => void open(d)} className="truncate text-primary hover:underline">{d.file_name}</button>
-                          {canEdit && (
-                            <button onClick={() => remove.mutate(d)} disabled={remove.isPending} aria-label={`Remove ${d.file_name}`} className="ml-auto rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive">
-                              <Trash2 className="h-4 w-4" aria-hidden />
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-    </section>
-  );
-}

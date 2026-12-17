@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, Check, ClipboardCheck, Plus, Target, Upload, Wallet } from "lucide-react";
 import { AskPanel } from "@/components/ask-panel";
 import { WelcomeTour } from "@/components/welcome-tour";
+import { ClientFile } from "@/components/client-file";
 import { setTourStep } from "@/lib/tour";
 import { supabase } from "@/lib/supabase";
 import { loadHomeData, type HomeData } from "@/lib/home-data";
@@ -22,6 +23,8 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
   const { business, membership } = workspace;
   const q = useQuery({ queryKey: ["home", business.id], queryFn: () => loadHomeData(business.id, business.plan) });
   const student = business.account_type === "personal";
+
+  if (membership.role === "tax_filer") return <ClientFile workspace={workspace} />;
 
   return (
     <div className="space-y-5">
