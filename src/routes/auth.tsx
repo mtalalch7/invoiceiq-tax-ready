@@ -7,9 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { PasswordInput } from "@/components/password-input";
 import { loadEnabledProviders } from "@/lib/verify";
 import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password";
+import { normalizeReferralCode, rememberPendingReferral } from "@/lib/referral";
 
 export const Route = createFileRoute("/auth")({
-  validateSearch: z.object({ mode: z.string().optional() }),
+  validateSearch: z.object({ mode: z.string().optional(), ref: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Sign in — InvoiceIQ" },
@@ -40,11 +41,22 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refCode, setRefCode] = useState(search.ref ?? "");
 
   const providers = useQuery({ queryKey: ["auth-providers"], queryFn: loadEnabledProviders, staleTime: 10 * 60_000 });
 
+  /** Checks the optional accountant's code. Returns false (and shows why) if one was typed but looks wrong. */
+  function keepReferral(): boolean {
+    if (mode !== "signup" || !refCode.trim()) return true;
+    const code = normalizeReferralCode(refCode);
+    if (!code) { setError("That accountant's code doesn't look right. It starts with IQ and has 8 letters and numbers. You can also leave it empty."); return false; }
+    rememberPendingReferral(code);
+    return true;
+  }
+
   async function social(provider: "google" | "apple") {
     setError(null);
+    if (!keepReferral()) return;
     const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/app` } });
     if (error) setError(error.message);
   }
@@ -68,6 +80,7 @@ function AuthPage() {
     }
     const parsed = schema.safeParse({ email, password });
     if (!parsed.success) { setError(parsed.error.issues[0]?.message ?? "Check your details"); return; }
+    if (!keepReferral()) return;
     setBusy(true);
     if (mode === "signup") {
       const { data, error } = await supabase.auth.signUp({ ...parsed.data, options: { emailRedirectTo: `${window.location.origin}/app` } });
@@ -122,6 +135,13 @@ function AuthPage() {
                 </button>
               )}
             </div>
+          )}
+          {mode === "signup" && (
+            <label className="block text-sm font-medium">Your accountant's code <span className="font-normal text-muted-foreground">(optional)</span>
+              <input value={refCode} onChange={(e) => setRefCode(e.target.value)} maxLength={12} autoComplete="off" spellCheck={false} placeholder="e.g. IQ3F9A1C"
+                className={`mt-1 uppercase placeholder:normal-case ${input}`} aria-describedby="ref-help" />
+              <span id="ref-help" className="mt-1 block text-xs font-normal text-muted-foreground">If your accountant or tax filer gave you a code, enter it so they can help you, and you get 10% off once payments start.</span>
+            </label>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           {notice && <p className="rounded-md bg-accent p-3 text-sm text-accent-foreground">{notice}</p>}

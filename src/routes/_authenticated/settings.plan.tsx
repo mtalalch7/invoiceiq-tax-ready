@@ -6,7 +6,7 @@ import { Check } from "lucide-react";
 import { SettingsLayout } from "@/components/settings-layout";
 import { supabase } from "@/lib/supabase";
 import type { Workspace } from "@/lib/workspace";
-import { accountTypeLabel, formatPkr, plansForAccount, readsUsedThisMonth, sortPlans, type Plan } from "@/lib/settings";
+import { accountTypeLabel, formatPkr, isSeasonPass, plansForAccount, readsUsedThisMonth, sortPlans, type Plan } from "@/lib/settings";
 
 export const Route = createFileRoute("/_authenticated/settings/plan")({
   head: () => ({
@@ -88,7 +88,8 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
           return (
             <div key={p.id} className={`flex flex-col rounded-2xl border p-5 ${isCurrent ? "border-primary bg-accent" : "border-border bg-card"}`}>
               <h2 className="text-lg font-semibold">{p.label}</h2>
-              <p className="mt-2"><span className="text-2xl font-bold">{formatPkr(p.price_pkr ?? 0)}</span><span className="text-muted-foreground"> / month</span></p>
+              <p className="mt-2"><span className="text-2xl font-bold">{formatPkr(p.price_pkr ?? 0)}</span><span className="text-muted-foreground">{isSeasonPass(p.id) ? " once, June to September" : " / month"}</span></p>
+              {isSeasonPass(p.id) && <p className="mt-1 text-xs text-muted-foreground">Only need it at tax time? Everything in Student for the tax season, paid once.</p>}
               <p className="mt-1 text-sm font-medium text-primary">{p.monthly_reads} reads a month</p>
               <ul className="mt-4 flex-1 space-y-1.5 text-sm">
                 <Feature on>Bills and receipts</Feature>
@@ -112,6 +113,11 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
           );
         })}
       </div>
+      {business.account_type === "personal" && !offered.some((p) => isSeasonPass(p.id)) && (
+        <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+          <span className="font-medium text-foreground">Tax season pass, Rs 1,500 once (June to September):</span> coming soon for students and freelancers who only need InvoiceIQ at tax time.
+        </p>
+      )}
     </div>
   );
 }

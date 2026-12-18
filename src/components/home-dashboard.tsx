@@ -1,8 +1,10 @@
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, Repeat, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
+import { recurringBills, whenLabel } from "@/lib/recurring";
+import { applyReferralCode, pendingReferral, referralNotSetUp, rememberPendingReferral, REFERRAL_DISCOUNT } from "@/lib/referral";
 import { budgetWins, goalMilestone, loggingStreak, noSpendDays } from "@/lib/progress";
 import { AskPanel } from "@/components/ask-panel";
 import { WelcomeTour } from "@/components/welcome-tour";
@@ -16,6 +18,7 @@ import { adjustCash, cashDelta } from "@/lib/money-flow";
 import {
   cashRunway, dueSoon, goalMonthlyNeed, isoDate, monthLabel, niceDate, monthSummary, pctChange, prevMonthKey, recurringPayments, salesInMonth, spendByCategory, studentRunway,
 } from "@/lib/insights";
+import type { HomeBill } from "@/lib/insights";
 
 const card = "rounded-2xl border border-border bg-card p-5";
 const inputClass = "w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-hidden focus:ring-2 focus:ring-ring";
@@ -24,6 +27,7 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
   const { business, membership } = workspace;
   const q = useQuery({ queryKey: ["home", business.id], queryFn: () => loadHomeData(business.id, business.plan) });
   const student = business.account_type === "personal";
+  useApplyPendingReferral(business.id, membership.role);
 
   if (membership.role === "tax_filer") return <ClientFile workspace={workspace} />;
 
@@ -138,6 +142,8 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
           <CashBalanceForm workspace={workspace} />
         </section>
       </div>
+
+      <RecurringCard bills={data.bills} today={today} />
     </>
   );
 }
@@ -484,3 +490,48 @@ export function ordinal(n: number): string {
 }
 
 export { GoalsCard, Meter };
+
+/** Bills that come every month (rent, internet, electricity): when the next one is expected, before it arrives. */
+function RecurringCard({ bills, today }: { bills: HomeBill[]; today: Date }) {
+  const list = recurringBills(bills, today);
+  return (
+    <section className={card} aria-labelledby="recurring-title">
+      <div className="flex items-center gap-2"><Repeat className="h-5 w-5 text-primary" aria-hidden /><h2 id="recurring-title" className="text-lg font-semibold">Monthly bills coming up</h2></div>
+      {list.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">When the same bill (like rent, internet or electricity) arrives two months in a row, we'll remind you here before next month's one comes.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-border">
+          {list.slice(0, 5).map((r) => {
+            const soon = r.daysAway <= 7;
+            return (
+              <li key={r.vendor + r.next} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="font-medium">{r.vendor}</span>
+                  <span className="text-muted-foreground"> · every month ({r.months} so far)</span>
+                </span>
+                <span className="shrink-0 text-right">
+                  <span className="font-medium">about {formatPkr(r.amount)}</span>
+                  <span className={`ml-2 ${soon ? "font-medium text-review" : "text-muted-foreground"}`}>
+                    {r.daysAway < 0 ? `expected ${niceDate(r.next)}, not uploaded yet` : `next ${niceDate(r.next)} (${whenLabel(r.daysAway)})`}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** The accountant's code typed at sign-up is saved on the business once setup is done (owner only). */
+function useApplyPendingReferral(businessId: string, role: string) {
+  useEffect(() => {
+    const code = pendingReferral();
+    if (!code || role !== "owner") return;
+    applyReferralCode(businessId, code).then(
+      () => { rememberPendingReferral(null); toast.success(`Accountant's code ${code} added. You'll get ${REFERRAL_DISCOUNT} once payments start.`); },
+      (e: { code?: string; message?: string }) => { if (!referralNotSetUp(e)) rememberPendingReferral(null); },
+    );
+  }, [businessId, role]);
+}

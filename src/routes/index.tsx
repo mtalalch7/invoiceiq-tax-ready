@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
+import { QUIZ, quizResult, quizVerdict, type QuizAnswers } from "@/lib/readiness-quiz";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -16,6 +18,7 @@ export const Route = createFileRoute("/")({
 });
 
 const STUDENT_PRICE = "Rs 500";
+const SEASON_PASS = { price: "Rs 1,500", from: "June", to: "September" };
 
 const plans = [
   { name: "Free", price: "Rs 0", reads: "15 documents a month", features: ["Bills and receipts", "-No bank emails"], highlight: false },
@@ -35,6 +38,7 @@ function Index() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <span className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></span>
         <nav className="flex items-center gap-3 text-sm sm:gap-5">
+          <a href="#tax-check" className="hidden text-muted-foreground hover:text-foreground sm:inline">Free tax check</a>
           <a href="#pricing" className="hidden text-muted-foreground hover:text-foreground sm:inline">Pricing</a>
           <Link to="/auth" search={{ mode: "signin" }} className="rounded-md border border-border px-4 py-2 font-medium hover:bg-muted">Sign in</Link>
           <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
@@ -51,7 +55,7 @@ function Index() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
-            <a href="#how" className="rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">How it works</a>
+            <a href="#tax-check" className="rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">Free tax readiness check</a>
           </div>
           <p className="mt-5 flex items-center gap-2 text-sm font-medium text-foreground">
             <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden />
@@ -90,6 +94,8 @@ function Index() {
         </ol>
       </section>
 
+      <TaxCheck />
+
       <section id="pricing" className="border-t border-border bg-muted/50">
         <div className="mx-auto max-w-6xl px-5 py-16">
           <h2 className="text-2xl font-bold sm:text-3xl">Pricing</h2>
@@ -113,6 +119,14 @@ function Index() {
                 </Link>
               </div>
             ))}
+          </div>
+          <div className="mt-5 flex flex-col gap-4 rounded-xl border border-dashed border-primary bg-card p-6 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wide text-primary">For students and freelancers</p>
+              <h3 className="mt-1 text-lg font-semibold">Tax season pass: {SEASON_PASS.price} once</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Only need it at tax time? Get everything in the Student plan from {SEASON_PASS.from} to {SEASON_PASS.to}, paid once instead of every month.</p>
+            </div>
+            <Link to="/auth" search={{ mode: "signup" }} className="shrink-0 rounded-md border border-primary px-4 py-2.5 text-center font-medium text-primary hover:bg-accent">Get the pass</Link>
           </div>
         </div>
       </section>
@@ -153,5 +167,62 @@ function SampleBill() {
       </dl>
       <p className="mt-4 text-xs text-muted-foreground">Sample bill for illustration only.</p>
     </div>
+  );
+}
+
+/** Free 5-question tax readiness check. Answers stay in the browser; nothing is saved or sent. */
+function TaxCheck() {
+  const [answers, setAnswers] = useState<QuizAnswers>({});
+  const [done, setDone] = useState(false);
+  const r = quizResult(answers);
+  const all = r.answered === QUIZ.length;
+  return (
+    <section id="tax-check" className="border-t border-border">
+      <div className="mx-auto max-w-3xl px-5 py-16">
+        <h2 className="text-2xl font-bold sm:text-3xl">Free tax readiness check</h2>
+        <p className="mt-2 text-muted-foreground">Five quick questions. See how ready you are to hand your papers to a tax filer. No sign-up needed, and nothing you click here is saved.</p>
+        {!done ? (
+          <form className="mt-6 space-y-3" onSubmit={(e) => { e.preventDefault(); if (all) setDone(true); }}>
+            {QUIZ.map((item, i) => (
+              <fieldset key={item.id} className="rounded-xl border border-border bg-card p-4">
+                <legend className="sr-only">Question {i + 1}</legend>
+                <p className="font-medium">{i + 1}. {item.q}</p>
+                <div className="mt-3 flex gap-2">
+                  {[true, false].map((v) => (
+                    <label key={String(v)} className={`cursor-pointer rounded-md border px-4 py-1.5 text-sm font-medium focus-within:ring-2 focus-within:ring-ring ${answers[item.id] === v ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`}>
+                      <input type="radio" name={item.id} className="sr-only" checked={answers[item.id] === v} onChange={() => setAnswers({ ...answers, [item.id]: v })} />
+                      {v ? "Yes" : "No"}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+            <button disabled={!all} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
+              {all ? "See my score" : `Answer all ${QUIZ.length} to see your score (${r.answered}/${QUIZ.length})`}
+            </button>
+          </form>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-border bg-card p-6" aria-live="polite">
+            <p className="text-sm text-muted-foreground">Your tax readiness</p>
+            <p className={`mt-1 text-5xl font-bold ${r.score >= 85 ? "text-primary" : r.score >= 50 ? "text-review" : "text-destructive"}`}>{r.score}%</p>
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={r.score} aria-valuemin={0} aria-valuemax={100} aria-label="Tax readiness">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${r.score}%` }} />
+            </div>
+            <p className="mt-4 font-medium">{quizVerdict(r.score)}</p>
+            {r.fixes.length > 0 && (
+              <>
+                <p className="mt-4 text-sm font-semibold">What to sort out</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">{r.fixes.map((f) => <li key={f}>{f}</li>)}</ul>
+              </>
+            )}
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">Sign up free to get ready</Link>
+              <button type="button" onClick={() => { setAnswers({}); setDone(false); }} className="rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">Start again</button>
+            </div>
+            <p className="mt-4 text-xs text-muted-foreground">A rough guide, not tax advice. Your filer has the final word.</p>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

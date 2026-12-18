@@ -59,7 +59,10 @@ export function formatPkr(n: number | null | undefined): string {
  */
 export function plansForAccount<T extends Pick<Plan, "id">>(plans: T[], accountType: string | null | undefined): T[] {
   const personal = accountType === "personal";
-  return plans.filter((p) => (personal ? !p.id.toLowerCase().includes("pro") : !p.id.toLowerCase().includes("student")));
+  return plans.filter((p) => {
+    const id = p.id.toLowerCase();
+    return personal ? !id.includes("pro") : !id.includes("student") && !isSeasonPass(id);
+  });
 }
 
 export function accountTypeLabel(accountType: string | null | undefined): string {
@@ -71,4 +74,9 @@ export function accountDeleteError(e: { code?: string; message?: string }): stri
   if (e.code === "PGRST202" || /could not find the function/i.test(e.message ?? ""))
     return "Your data was deleted, but removing the login isn't switched on yet. Please contact us to remove your login.";
   return `Your data was deleted, but we couldn't remove your login: ${e.message ?? "unknown error"}. Please try again.`;
+}
+
+/** The one-time "Tax season pass" (tax_season_pass.sql) for students and freelancers, June to September. */
+export function isSeasonPass(planId: string | null | undefined): boolean {
+  return (planId ?? "").toLowerCase() === "tax_season";
 }

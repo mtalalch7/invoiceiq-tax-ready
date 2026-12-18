@@ -36,6 +36,12 @@ describe("plan settings", () => {
     expect(plansForAccount(plans, "business").map((p) => p.id)).toEqual(["free", "pro"]);
   });
 
+  it("offers the tax season pass to personal accounts only", () => {
+    const plans = [{ id: "free" }, { id: "student" }, { id: "tax_season" }, { id: "pro" }];
+    expect(plansForAccount(plans, "personal").map((p) => p.id)).toEqual(["free", "student", "tax_season"]);
+    expect(plansForAccount(plans, "business").map((p) => p.id)).toEqual(["free", "pro"]);
+  });
+
   it("checks invite emails", () => {
     expect(validInviteEmail("filer@example.com")).toBe(true);
     expect(validInviteEmail("not an email")).toBe(false);
