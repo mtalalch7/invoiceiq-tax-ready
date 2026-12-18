@@ -34,21 +34,24 @@ const steps = [
 
 function Index() {
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <span className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></span>
+    <div className="min-h-screen font-sans text-foreground">
+      <header className="glass-header sticky top-0 z-40 border-b border-border/60"><div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
+        <span className="text-lg font-bold tracking-tight">Invoice<span className="text-gradient">IQ</span></span>
         <nav className="flex items-center gap-3 text-sm sm:gap-5">
           <a href="#tax-check" className="hidden text-muted-foreground hover:text-foreground sm:inline">Free tax check</a>
           <a href="#pricing" className="hidden text-muted-foreground hover:text-foreground sm:inline">Pricing</a>
           <Link to="/auth" search={{ mode: "signin" }} className="rounded-md border border-border px-4 py-2 font-medium hover:bg-muted">Sign in</Link>
           <Link to="/auth" search={{ mode: "signup" }} className="rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:bg-primary/90">Start free</Link>
         </nav>
-      </header>
+      </div></header>
 
-      <section className="mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-10 md:grid-cols-2 md:items-center md:pt-16">
-        <div>
+      <section className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-10 md:grid-cols-2 md:items-center md:pt-16">
+        <div aria-hidden className="pointer-events-none absolute -left-24 top-0 -z-10 h-72 w-72 rounded-full bg-emerald-400/25 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -right-10 top-24 -z-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="rise-in">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3 py-1 text-xs font-semibold text-primary">✨ AI bookkeeping for Pakistani small businesses</p>
           <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
-            Bills, receipts and bank emails into clean records. Tax pack ready for your filer.
+            Bills, receipts and bank emails into <span className="text-gradient">clean records</span>. Tax pack ready for your filer.
           </h1>
           <p className="mt-5 max-w-lg text-lg text-muted-foreground">
             For small businesses, and for students and freelancers who earn. Stop sorting paper and inboxes at tax time.
@@ -65,7 +68,7 @@ function Index() {
         <SampleBill />
       </section>
 
-      <section className="border-y border-border bg-muted/50">
+      <section className="border-y border-border bg-muted/40">
         <div className="mx-auto max-w-6xl px-5 py-16">
           <h2 className="text-2xl font-bold sm:text-3xl">Who it is for</h2>
           <div className="mt-8 grid gap-5 md:grid-cols-2">

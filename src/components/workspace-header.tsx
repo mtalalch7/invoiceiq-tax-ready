@@ -6,6 +6,7 @@ import {
   ReceiptText,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CommandPalette } from "@/components/command-palette";
 import { supabase } from "@/lib/supabase";
 import { loadIsAdmin, useWorkspace } from "@/lib/workspace";
 import { isActive, navFor, type NavItem } from "@/lib/nav";
@@ -17,8 +18,8 @@ const ICONS: Record<NavItem["icon"], LucideIcon> = {
   insights: BarChart3, statements: FileSpreadsheet, settings: Settings, goals: Target, report: FileText, invoice: ReceiptText,
 };
 
-const navClass = "inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const activeNavClass = "inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium bg-accent text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const navClass = "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const activeNavClass = "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold bg-accent text-accent-foreground ring-1 ring-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function NavLink({ item, active, onClick, extra = "", hl = "", showIcon = false }: { item: NavItem; active: boolean; onClick?: () => void; extra?: string; hl?: string; showIcon?: boolean }) {
   const Icon = ICONS[item.icon];
@@ -79,7 +80,7 @@ export function WorkspaceHeader() {
 
   return (
     <>
-    <header className="border-b border-border bg-background print:hidden">
+    <header className="glass-header sticky top-0 z-40 border-b border-border print:hidden">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-5">
         <div className="flex items-center gap-2">
           {ready && (
@@ -96,7 +97,7 @@ export function WorkspaceHeader() {
             </button>
           )}
           <Link to="/app" onClick={close} className="text-lg font-bold tracking-tight">
-            Invoice<span className="text-primary">IQ</span>
+            Invoice<span className="text-gradient">IQ</span>
           </Link>
         </div>
         <div className="flex items-center gap-1 sm:gap-2">
@@ -119,6 +120,7 @@ export function WorkspaceHeader() {
               )}
             </nav>
           )}
+          {ready && <CommandPalette nav={nav} business={w.data!.business.account_type !== "personal"} canEdit={w.data!.membership.role === "owner" || w.data!.membership.role === "accountant"} />}
           <ThemeToggle />
           <button onClick={signOut} className="hidden rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-block">
             Sign out
@@ -134,7 +136,7 @@ export function WorkspaceHeader() {
           <button type="button" aria-label="Close menu" onClick={close} className="absolute inset-0 bg-foreground/40" />
           <nav id="mobile-menu" aria-label="Workspace" className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto bg-background p-4 shadow-xl">
             <div className="mb-3 flex items-center justify-between">
-              <Link to="/app" onClick={close} className="text-lg font-bold tracking-tight">Invoice<span className="text-primary">IQ</span></Link>
+              <Link to="/app" onClick={close} className="text-lg font-bold tracking-tight">Invoice<span className="text-gradient">IQ</span></Link>
               <button type="button" onClick={close} aria-label="Close menu" className="rounded-md p-2 hover:bg-muted"><X className="h-5 w-5" aria-hidden /></button>
             </div>
             {nav.main.map((i) => <NavLink key={i.label} item={i} active={active(i)} onClick={close} extra=" flex py-3 text-base" hl={hl(i.label)} showIcon />)}

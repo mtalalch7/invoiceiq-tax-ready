@@ -81,7 +81,7 @@ function InvoicePage() {
   });
 
   if (w.isPending || !inv || !biz) {
-    return <div className="min-h-screen bg-background"><WorkspaceHeader /><main className="mx-auto max-w-5xl px-4 pt-6"><div className="h-96 animate-pulse rounded-2xl bg-muted" aria-label="Loading" /></main></div>;
+    return <div className="min-h-screen"><WorkspaceHeader /><main className="mx-auto max-w-5xl px-4 pt-6"><div className="h-96 animate-pulse rounded-2xl bg-muted" aria-label="Loading" /></main></div>;
   }
   const canEdit = role === "owner" || role === "accountant";
   const set = (patch: Partial<Invoice>) => setInv({ ...inv, ...patch });
@@ -111,7 +111,7 @@ function InvoicePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-6 sm:px-5 print:max-w-none print:p-0">
         <div className="print:hidden">

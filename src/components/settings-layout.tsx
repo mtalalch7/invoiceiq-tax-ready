@@ -32,7 +32,7 @@ export function SettingsLayout({
   const verified = user.isPending || isVerified(user.data);
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-8 sm:px-5">
         <p className="text-sm font-medium text-primary">Settings</p>

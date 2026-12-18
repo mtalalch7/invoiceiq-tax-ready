@@ -172,3 +172,50 @@
 .tour-spotlight { animation: tour-pulse 1.6s ease-in-out infinite; outline-offset: 4px; }
 @keyframes tour-arrow-in { from { opacity: 0; } to { opacity: 1; } }
 .tour-arrow-draw { animation: tour-arrow-in 0.4s ease-out; }
+
+/* ---------- 2026 refresh: colour, depth and glass ---------- */
+:root {
+  --brand-1: #10b981; /* emerald */
+  --brand-2: #0ea5e9; /* sky */
+  --brand-3: #8b5cf6; /* violet */
+  --brand-gradient: linear-gradient(135deg, #059669 0%, #0d9488 45%, #4f46e5 100%);
+  --glow: 0 8px 24px -8px color-mix(in oklab, #059669 55%, transparent);
+  --card: rgb(255 255 255 / 0.82);
+}
+.dark {
+  --brand-gradient: linear-gradient(135deg, #34d399 0%, #2dd4bf 45%, #818cf8 100%);
+  --glow: 0 8px 28px -8px color-mix(in oklab, #34d399 45%, transparent);
+  --card: rgb(27 33 30 / 0.8);
+}
+body {
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, color-mix(in oklab, var(--brand-3) 12%, transparent), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 10%, color-mix(in oklab, var(--brand-1) 12%, transparent), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 110%, color-mix(in oklab, var(--brand-2) 10%, transparent), transparent 60%);
+  background-attachment: fixed;
+}
+.dark body {
+  background-image:
+    radial-gradient(60rem 40rem at 110% -10%, rgb(129 140 248 / 0.12), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 10%, rgb(52 211 153 / 0.10), transparent 60%);
+}
+/* Cards float slightly above the coloured background. */
+.bg-card { backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.rounded-2xl.bg-card { box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -18px rgb(16 24 40 / 0.25); transition: box-shadow .2s, transform .2s; }
+a.rounded-2xl.bg-card:hover { transform: translateY(-2px); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -18px rgb(16 24 40 / 0.35); }
+/* Primary buttons and links get the brand gradient and a soft glow. */
+a.bg-primary, button.bg-primary, label.bg-primary {
+  background-image: var(--brand-gradient);
+  box-shadow: var(--glow);
+  transition: filter .15s, transform .15s, box-shadow .15s;
+}
+a.bg-primary:hover, button.bg-primary:not(:disabled):hover { filter: brightness(1.08); transform: translateY(-1px); }
+.text-gradient { background-image: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.glass-header { background: color-mix(in oklab, var(--background) 72%, transparent); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+/* Coloured accent strips for the big Home numbers. */
+.accent-top { position: relative; overflow: hidden; }
+.accent-top::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent-strip, var(--brand-gradient)); }
+@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise-in { animation: rise-in .45s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .rise-in, a.rounded-2xl.bg-card:hover, a.bg-primary:hover { animation: none; transform: none; } }
+@media print { body { background-image: none; } .bg-card { backdrop-filter: none; box-shadow: none !important; } }

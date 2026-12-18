@@ -55,7 +55,7 @@ function AdminPage() {
   const totals = rows.reduce((t, r) => ({ runs: t.runs + Number(r.runs ?? 0), failed: t.failed + Number(r.failed ?? 0), cost: t.cost + Number(r.cost_pkr ?? 0) }), { runs: 0, failed: 0, cost: 0 });
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-5">
         <p className="text-sm font-medium text-primary">Admin</p>

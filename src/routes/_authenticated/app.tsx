@@ -28,7 +28,7 @@ function AppHome() {
   const q = useQuery({ queryKey: ["membership"], queryFn: loadMembership });
 
   return (
-    <div className="min-h-screen bg-background font-sans">
+    <div className="min-h-screen font-sans">
       <WorkspaceHeader />
       <main className={`mx-auto px-5 pb-16 pt-6 ${q.data ? "max-w-5xl" : "max-w-xl"}`}>
         {q.isPending ? <p className="text-muted-foreground">Loading…</p>

@@ -88,7 +88,7 @@ function ExplainMonth() {
   }
   return (
     <div className="mt-4 border-t border-border pt-4">
-      <button type="button" onClick={() => void run()} disabled={busy}
+      <button type="button" data-explain onClick={() => void run()} disabled={busy}
         className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
         {busy ? "Reading your month…" : answer ? "Explain again" : "Explain my month"}

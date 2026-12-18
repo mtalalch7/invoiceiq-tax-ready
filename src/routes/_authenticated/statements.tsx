@@ -38,7 +38,7 @@ async function loadStatements(businessId: string) {
 function StatementsPage() {
   const w = useWorkspace();
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-8 sm:px-5">
         <div>

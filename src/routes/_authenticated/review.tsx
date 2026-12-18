@@ -80,7 +80,7 @@ async function getReviewItems() {
 function ReviewPage() {
   const query = useQuery({ queryKey: ["review-items"], queryFn: getReviewItems });
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <CategoryOptions />
       <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 sm:px-5 sm:pt-12">

@@ -41,7 +41,7 @@ function ReportPage() {
   const empty = r && r.sales === 0 && r.expenses === 0 && r.due.length === 0;
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-4xl space-y-5 px-4 pb-24 pt-6 sm:px-5 print:max-w-none print:p-0">
         <div className="flex flex-wrap items-end justify-between gap-3 print:hidden">

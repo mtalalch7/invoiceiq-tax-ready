@@ -37,7 +37,7 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-medium text-primary">{student ? "Your money" : "Your business"}</p>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight">{student ? `Hi ${business.name}` : business.name}</h1>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{student ? <>Hi <span className="text-gradient">{business.name}</span></> : <span className="text-gradient">{business.name}</span>}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-4">
           <WelcomeTour />
@@ -97,12 +97,12 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-3">
-        <BigNumber label="Sales this month" hint="Money you received" value={now.sales} before={before.sales} prevLabel={prevLabel} tone="text-primary"
+        <BigNumber label="Sales this month" hint="Money you received" value={now.sales} before={before.sales} prevLabel={prevLabel} tone="text-primary" strip="linear-gradient(90deg,#10b981,#14b8a6)"
           to="/records" tab="sales" />
-        <BigNumber label="Expenses this month" hint="Money you paid" value={now.expenses} before={before.expenses} prevLabel={prevLabel} upIsBad
+        <BigNumber label="Expenses this month" hint="Money you paid" value={now.expenses} before={before.expenses} prevLabel={prevLabel} upIsBad strip="linear-gradient(90deg,#f97316,#f43f5e)"
           to="/records" tab="expenses" />
         <BigNumber label={now.profit < 0 ? "Loss this month" : "Profit this month"} hint="Sales minus expenses" value={now.profit} before={before.profit} prevLabel={prevLabel}
-          tone={now.profit < 0 ? "text-destructive" : ""} to="/insights" />
+          tone={now.profit < 0 ? "text-destructive" : ""} to="/insights" strip="linear-gradient(90deg,#6366f1,#a855f7)" />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
@@ -156,15 +156,16 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
   );
 }
 
-function BigNumber({ label, hint, value, before, prevLabel, tone = "", upIsBad = false, to, tab }: {
-  label: string; hint: string; value: number; before: number; prevLabel: string; tone?: string; upIsBad?: boolean;
+function BigNumber({ label, hint, value, before, prevLabel, tone = "", upIsBad = false, to, tab, strip }: {
+  label: string; hint: string; value: number; before: number; prevLabel: string; tone?: string; upIsBad?: boolean; strip?: string;
   to: "/records" | "/insights"; tab?: "sales" | "expenses";
 }) {
   const change = pctChange(value, before);
   const good = change == null || change === 0 ? null : upIsBad ? change < 0 : change > 0;
   return (
     <Link to={to} search={to === "/records" && tab ? { tab } : {}}
-      className={`${card} block hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}>
+      className={`${card} accent-top rise-in block hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
+      style={strip ? ({ "--accent-strip": strip } as React.CSSProperties) : undefined}>
       <p className="text-sm font-medium text-muted-foreground">{label}</p>
       <p className={`mt-1 text-3xl font-bold tracking-tight sm:text-4xl ${tone}`}>{formatPkr(Math.abs(value))}</p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>

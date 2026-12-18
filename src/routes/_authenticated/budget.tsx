@@ -34,7 +34,7 @@ function BudgetPage() {
   const month = isoDate(new Date()).slice(0, 7);
 
   return (
-    <div className="min-h-screen bg-background font-sans text-foreground">
+    <div className="min-h-screen font-sans text-foreground">
       <WorkspaceHeader />
       <main className="mx-auto max-w-5xl space-y-5 px-4 pb-24 pt-6 sm:px-5">
         <div>
