@@ -133,6 +133,10 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
         : "Sales and Expenses each have their own page, with a total at the top. Open a bill to Mark paid or record a part payment. You can also download everything as Excel.",
     },
     {
+      path: "/records", nav: student ? "Spending" : "Expenses", target: "records-tabs", title: "Delete or find the bill",
+      body: "Open a bill to Delete it or Remove it from your records. Every entry has a Delete too, and we always ask \"Are you sure?\" first. Your cash is fixed for you. Tap \"See the bill\" to see the photo it came from.",
+    },
+    {
       path: "/documents", nav: "Your uploads", target: "nav:Your uploads", title: "Your uploads",
       body: "Every photo and PDF you've uploaded, with what it became. Tap one to see it, jump to its record, remove it from your records or delete it. Each record also has a link back to its bill.",
     },
