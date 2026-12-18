@@ -1,15 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileText, ImageOff, Images, Upload, X } from "lucide-react";
+import { toast } from "sonner";
+import { z } from "zod";
+import { ExternalLink, FileText, ImageOff, Images, Trash2, Upload, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { useWorkspace } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
 import { formatPkr } from "@/lib/settings";
 import { isSampleBill } from "@/lib/uploads";
+import { deleteUpload, removeFromRecords } from "@/lib/upload-actions";
 import { byUploadMonth, DOC_TYPE_LABEL, docType, isPdf, type DocBill, type DocTxn, type DocType } from "@/lib/documents";
 
 export const Route = createFileRoute("/_authenticated/documents")({
+  validateSearch: z.object({ open: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Your uploads — InvoiceIQ" },
@@ -20,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/documents")({
   component: DocumentsPage,
 });
 
-type Doc = DocBill & { type: DocType };
+type Doc = DocBill & { business_id: string; type: DocType };
 const PAGE = 48;
 const FILTERS: (DocType | "all")[] = ["all", "paid", "to_pay", "part_paid", "money_in", "review", "rejected"];
 const TONE: Record<DocType, string> = {
@@ -30,14 +34,14 @@ const TONE: Record<DocType, string> = {
 
 async function loadDocs(businessId: string): Promise<Doc[]> {
   const [bills, txns] = await Promise.all([
-    supabase.from("bills").select("id, vendor, total, bill_date, status, file_path, created_at")
+    supabase.from("bills").select("id, business_id, vendor, total, bill_date, status, file_path, created_at")
       .eq("business_id", businessId).not("file_path", "is", null).order("created_at", { ascending: false }).limit(1000),
     supabase.from("transactions").select("bill_id, direction, amount, status").eq("business_id", businessId).not("bill_id", "is", null).limit(3000),
   ]);
   if (bills.error) throw bills.error;
   if (txns.error) throw txns.error;
   const t = (txns.data ?? []) as DocTxn[];
-  return ((bills.data ?? []) as DocBill[]).filter((b) => !isSampleBill(b.file_path)).map((b) => ({ ...b, type: docType(b, t) }));
+  return ((bills.data ?? []) as (DocBill & { business_id: string })[]).filter((b) => !isSampleBill(b.file_path)).map((b) => ({ ...b, type: docType(b, t) }));
 }
 
 function DocumentsPage() {
@@ -48,6 +52,16 @@ function DocumentsPage() {
   const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<Doc | null>(null);
+  const { open: openId } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  // Opened from a record ("See the bill"): show that upload straight away.
+  useEffect(() => {
+    if (!openId || !docs.data) return;
+    const d = docs.data.find((x) => x.id === openId);
+    if (d) setOpen(d);
+    else toast("That upload isn't here any more.");
+    void navigate({ to: ".", search: {}, replace: true });
+  }, [openId, docs.data, navigate]);
 
   const filtered = useMemo(() => (docs.data ?? []).filter((d) =>
     (filter === "all" || d.type === filter) && (!search.trim() || (d.vendor ?? "").toLowerCase().includes(search.trim().toLowerCase()))), [docs.data, filter, search]);
@@ -146,7 +160,7 @@ function DocumentsPage() {
           </>
         )}
       </main>
-      {open && <Viewer doc={open} url={urls.data?.[open.file_path!] ?? undefined} onClose={() => setOpen(null)} />}
+      {open && <Viewer key={open.id} doc={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }
@@ -167,13 +181,47 @@ function Thumb({ doc, url }: { doc: Doc; url: string | undefined }) {
   );
 }
 
-function Viewer({ doc, url, onClose }: { doc: Doc; url: string | undefined; onClose: () => void }) {
+function Viewer({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const [ask, setAsk] = useState<"remove" | "delete" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const file = useQuery({
+    queryKey: ["signed-file", "bills", doc.file_path], enabled: Boolean(doc.file_path), staleTime: 45 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.storage.from("bills").createSignedUrl(doc.file_path!, 3600);
+      if (error) throw error;
+      return data.signedUrl;
+    },
+  });
+  const url = file.data;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
+  const inRecords = doc.type !== "review" && doc.type !== "rejected";
   const tab = doc.type === "money_in" ? "sales" : "expenses";
+
+  async function go() {
+    if (!ask) return;
+    setBusy(true);
+    try {
+      if (ask === "remove") {
+        await removeFromRecords(doc);
+        toast.success("Removed from your records");
+      } else {
+        const r = await deleteUpload(doc);
+        if (r === "deleted") toast.success("Deleted");
+        else toast("Removed from your records. Only the account owner can delete the file.");
+      }
+      await queryClient.invalidateQueries();
+      onClose();
+    } catch {
+      toast.error("That didn't work. Please try again.");
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label={doc.vendor || "Upload"} onClick={onClose}>
       <div className="flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-background" onClick={(e) => e.stopPropagation()}>
@@ -187,18 +235,45 @@ function Viewer({ doc, url, onClose }: { doc: Doc; url: string | undefined; onCl
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-2 hover:bg-muted"><X className="h-5 w-5" /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-auto bg-muted/50 p-3">
-          {!url ? <div className="h-80 animate-pulse rounded-xl bg-muted" />
+          {file.isError ? <p className="p-6 text-center text-sm text-muted-foreground">The file couldn't be loaded.</p>
+            : !url ? <div className="h-80 animate-pulse rounded-xl bg-muted" />
             : isPdf(doc.file_path) ? <iframe src={url} title="Uploaded PDF" className="h-[70vh] w-full rounded-xl border border-border bg-background" />
               : <img src={url} alt={`Upload from ${doc.vendor || "unknown"}`} className="mx-auto max-h-[70vh] rounded-xl object-contain" />}
         </div>
-        <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3">
-          {doc.type === "review" ? (
-            <Link to="/review" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Check it in Review</Link>
-          ) : doc.type !== "rejected" ? (
-            <Link to="/records" search={{ tab, ...(doc.type !== "money_in" && doc.vendor ? { vendor: doc.vendor } : {}) }} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">See it in {tab === "sales" ? "Sales" : "Expenses"}</Link>
-          ) : null}
-          {url && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted"><ExternalLink className="h-4 w-4" aria-hidden /> Open original</a>}
-        </div>
+        {ask ? (
+          <div className="border-t border-border bg-destructive/5 px-4 py-3" role="alertdialog" aria-label="Are you sure?">
+            <p className="font-medium">Are you sure?</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {ask === "remove"
+                ? "It comes out of your records. The photo stays here."
+                : inRecords ? "The photo is deleted and it comes out of your records too. This can't be undone." : "The photo is deleted. This can't be undone."}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={busy} onClick={() => void go()} autoFocus
+                className="rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground disabled:opacity-60">
+                {busy ? "Working…" : ask === "remove" ? "Yes, remove" : "Yes, delete"}
+              </button>
+              <button type="button" disabled={busy} onClick={() => setAsk(null)} className="rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Cancel</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-wrap gap-2 border-t border-border px-4 py-3">
+            {doc.type === "review" ? (
+              <Link to="/review" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Check it in Review</Link>
+            ) : inRecords ? (
+              <Link to="/records" search={tab === "sales" ? { tab, ...(doc.vendor ? { q: doc.vendor } : {}) } : { tab, bill: doc.id }} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">See it in {tab === "sales" ? "Sales" : "Expenses"}</Link>
+            ) : null}
+            {url && <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted"><ExternalLink className="h-4 w-4" aria-hidden /> Open original</a>}
+            <span className="ml-auto flex flex-wrap gap-2">
+              {inRecords && (
+                <button type="button" onClick={() => setAsk("remove")} className="rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-muted">Remove from records</button>
+              )}
+              <button type="button" onClick={() => setAsk("delete")} className="inline-flex items-center gap-1.5 rounded-md border border-destructive/40 px-4 py-2 text-sm font-medium text-destructive hover:bg-destructive/10">
+                <Trash2 className="h-4 w-4" aria-hidden /> Delete
+              </button>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );

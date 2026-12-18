@@ -134,7 +134,7 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     },
     {
       path: "/documents", nav: "Your uploads", target: "nav:Your uploads", title: "Your uploads",
-      body: "Every photo and PDF you've uploaded, with what it became. Tap one to see it full size.",
+      body: "Every photo and PDF you've uploaded, with what it became. Tap one to see it, jump to its record, remove it from your records or delete it. Each record also has a link back to its bill.",
     },
     ...(!student && !filer ? [{
       path: "/invoice" as const, nav: "New invoice", target: "nav:New invoice", title: "Make an invoice",

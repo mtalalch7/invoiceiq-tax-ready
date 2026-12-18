@@ -1,9 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
-import { Download, FileText, Lock, X } from "lucide-react";
+import { Download, FileText, Images, Lock, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
@@ -16,7 +16,7 @@ import {
 } from "@/lib/records";
 
 const searchSchema = z.object({
-  tab: z.string().optional(),
+  tab: z.string().optional(), bill: z.string().optional(),
   vendor: z.string().optional(), bmonth: z.string().optional(), bcat: z.string().optional(), bstatus: z.string().optional(),
   bank: z.string().optional(), month: z.string().optional(), dir: z.string().optional(),
   cat: z.string().optional(), tax: z.string().optional(), status: z.string().optional(), q: z.string().optional(),
@@ -58,7 +58,9 @@ async function getRecords() {
   return {
     role: membership.role, plan: biz.data.plan, name: biz.data.name, personal: biz.data.account_type === "personal",
     // Made-up sample bills (from "Try a sample bill") never count as records.
-    bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path) && !receivedFrom.has(b.id)), transactions: txns.data as RecordTxn[],
+    // Uploads taken out of the records (rejected) stay in Your uploads only.
+    bills: (bills.data as RecordBill[]).filter((b) => !isSampleBill(b.file_path) && !receivedFrom.has(b.id) && b.status !== "rejected"),
+    transactions: (txns.data as RecordTxn[]).filter((t) => !(t.bill_id && t.status === "rejected")),
   };
 }
 
@@ -168,6 +170,13 @@ const opts = (v: string[]) => v.map((x) => ({ value: x, label: x }));
 
 function BillsTab({ bills, txns, search, setSearch, title }: TabProps & { bills: RecordBill[]; txns: RecordTxn[]; title: string }) {
   const [open, setOpen] = useState<RecordBill | null>(null);
+  // Opened from Your uploads ("See it in Expenses"): show that bill straight away.
+  useEffect(() => {
+    if (!search.bill) return;
+    const b = bills.find((x) => x.id === search.bill);
+    if (b) setOpen(b);
+    setSearch({ bill: undefined });
+  }, [search.bill, bills, setSearch]);
   // Advances and part payments are payments linked to the bill.
   const paid = useMemo(() => paidByBill(txns.map((t) => ({ ...t, bill_id: t.bill_id ?? null }))), [txns]);
   const left = (b: RecordBill) => (b.status === "unpaid" ? Math.max(0, Number(b.total ?? 0) - (paid.get(b.id) ?? 0)) : 0);
@@ -314,6 +323,11 @@ function BillDialog({ bill, paid, onClose, onChange }: { bill: RecordBill; paid:
                 : <a href={file.data} target="_blank" rel="noreferrer"><img src={file.data} alt="Original file" className="max-h-[28rem] w-full rounded-xl border border-border bg-background object-contain" /></a>}
           </div>
           <dl className="space-y-3 p-5 text-sm">
+            {bill.file_path && (
+              <Link to="/documents" search={{ open: bill.id }} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
+                <Images className="h-4 w-4" aria-hidden /> See it in Your uploads
+              </Link>
+            )}
             {[["Date", bill.bill_date ?? "—"], ["Due date", bill.due_date ?? "—"], ["Total", money(bill.total)], ["Tax", money(bill.tax)], ["Category", bill.category ?? "—"], ["Status", statusLabel(bill.status)]].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
@@ -426,6 +440,11 @@ function TxnRow({ txn }: { txn: RecordTxn }) {
         <div className="min-w-0">
           <p className="truncate font-medium">{txn.description || txn.counterparty || "No description"}</p>
           <p className="truncate text-sm text-muted-foreground">{txn.txn_date} · {!txn.bank_name && !txn.account_last4 && (txn.source === "bill" || txn.source === "manual") ? "From an upload" : bankLabel(txn)}</p>
+          {txn.bill_id && (
+            <Link to="/documents" search={{ open: txn.bill_id }} className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <Images className="h-3.5 w-3.5" aria-hidden /> See the bill
+            </Link>
+          )}
         </div>
         <div className="text-right">
           <p className={`font-medium ${txn.direction === "in" ? "text-primary" : ""}`}>{txn.direction === "in" ? "+" : "−"}{money(txn.amount)}</p>
