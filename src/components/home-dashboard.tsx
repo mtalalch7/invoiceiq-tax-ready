@@ -9,6 +9,7 @@ import { applyReferralCode, pendingReferral, referralNotSetUp, rememberPendingRe
 import { budgetWins, goalMilestone, loggingStreak, noSpendDays } from "@/lib/progress";
 import { AskPanel } from "@/components/ask-panel";
 import { SmartHome } from "@/components/smart-home";
+import { useWhatsAppConnected, whatsappChatUrl } from "@/components/whatsapp-shortcut";
 import { WelcomeTour } from "@/components/welcome-tour";
 import { ClientFile } from "@/components/client-file";
 import { setTourStep } from "@/lib/tour";
@@ -335,16 +336,23 @@ function StudentHome({ workspace, data }: { workspace: Workspace; data: HomeData
 
 /** The two fastest ways to add bills, right on Home: WhatsApp, and uploading a pile at once. */
 function QuickCaptureCard() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Link to="/settings/chat-apps" className={`${card} group flex items-start gap-3 hover:border-primary`} data-tour="whatsapp">
+  const connected = useWhatsAppConnected();
+  const waInner = (
+    <>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><MessageCircle className="h-6 w-6" aria-hidden /></span>
         <span className="min-w-0">
           <span className="block font-semibold">Send bills on WhatsApp</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">Send a bill photo. It's saved for you.</span>
-          <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">Connect WhatsApp <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
+          <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">{connected ? "Open WhatsApp" : "Connect WhatsApp"} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
         </span>
-      </Link>
+    </>
+  );
+  const waClass = `${card} group flex items-start gap-3 hover:border-primary`;
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {connected
+        ? <a href={whatsappChatUrl()} target="_blank" rel="noreferrer" className={waClass} data-tour="whatsapp">{waInner}</a>
+        : <Link to="/settings/chat-apps" className={waClass} data-tour="whatsapp">{waInner}</Link>}
       <Link to="/upload" className={`${card} group flex items-start gap-3 hover:border-primary`}>
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: "var(--brand-gradient)" }}><Zap className="h-6 w-6" aria-hidden /></span>
         <span className="min-w-0">

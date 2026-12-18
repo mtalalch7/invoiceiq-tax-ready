@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Camera, Check, FileText, Images, LoaderCircl
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
 import { createLimiter, createListStore, setUploadProgress, useListStore } from "@/lib/upload-store";
 import { CameraBatch } from "@/components/camera-batch";
+import { WhatsAppShortcut } from "@/components/whatsapp-shortcut";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
 import { loadMembership, type Membership } from "@/lib/workspace";
@@ -382,6 +383,7 @@ function UploadPage() {
                 </>
               )}
               <QuickSummary items={items.filter((i) => i.auto)} />
+              <WhatsAppShortcut className="mt-4" />
             </section>
             <CameraBatch open={cameraOpen !== null} doneLabel={cameraOpen === "tray" ? "Add" : "Read"} onClose={() => setCameraOpen(null)}
               onDone={(files) => { const mode = cameraOpen; setCameraOpen(null); if (mode === "tray") addToTray(files); else acceptFiles(files); }}
