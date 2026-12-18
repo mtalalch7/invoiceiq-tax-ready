@@ -1,6 +1,7 @@
 import { useUploadProgress } from "@/lib/upload-store";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { TOUR_MENU_EVENT } from "@/lib/tour";
 import {
   ArrowLeft, BarChart3, ChevronDown, ClipboardCheck, FileSpreadsheet, FileText, Home, Landmark, LogOut, Menu, MoreHorizontal,
   Settings, Shield, Target, TrendingDown, TrendingUp, Upload, X, type LucideIcon,
@@ -67,6 +68,18 @@ export function WorkspaceHeader() {
     else navigate({ to: "/app" });
   }
   const close = () => { setMenuOpen(false); setMoreOpen(false); };
+
+  // The tour opens the ☰ menu or "More" when the item it's pointing at lives inside one.
+  useEffect(() => {
+    const on = (e: Event) => {
+      const want = (e as CustomEvent).detail;
+      if (want === "menu") setMenuOpen(true);
+      else if (want === "more") setMoreOpen(true);
+      else close();
+    };
+    window.addEventListener(TOUR_MENU_EVENT, on);
+    return () => window.removeEventListener(TOUR_MENU_EVENT, on);
+  }, []);
 
   useEffect(() => {
     if (!moreOpen) return;

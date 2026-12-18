@@ -61,6 +61,9 @@ export function useTourStep(): number | null {
 }
 
 /** Pages call this when a "Your turn" step with until "event" is done, e.g. the practice read finished. */
+/** The tour asks the header to open the ☰ menu ("menu"), the More list ("more"), or close them ("close"). */
+export const TOUR_MENU_EVENT = "invoiceiq-tour-menu";
+
 export const TOUR_ACTION_EVENT = "invoiceiq-tour-action";
 export function finishTourAction(id: string) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(TOUR_ACTION_EVENT, { detail: id }));

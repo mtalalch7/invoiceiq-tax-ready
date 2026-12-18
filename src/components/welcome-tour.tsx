@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { CircleHelp, Hand, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useWorkspace } from "@/lib/workspace";
-import { markTourSeen, setTourStep, shouldOfferTour, TOUR_ACTION_EVENT, tourSteps, useTourStep } from "@/lib/tour";
+import { markTourSeen, setTourStep, shouldOfferTour, TOUR_ACTION_EVENT, TOUR_MENU_EVENT, tourSteps, useTourStep } from "@/lib/tour";
 
 const btn = "rounded-md px-4 py-2 text-sm font-medium";
 
@@ -164,6 +164,24 @@ export function TourGuide() {
     window.addEventListener(TOUR_ACTION_EVENT, on);
     return () => window.removeEventListener(TOUR_ACTION_EVENT, on);
   }, [current, index]);
+  // A menu item hidden inside the ☰ menu (phones) or "More" (computers): open it for them.
+  const menuTarget = here && current?.target?.startsWith("nav:") ? current.target : null;
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!menuTarget) {
+      if (opened.current) { opened.current = null; window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: "close" })); }
+      return;
+    }
+    const t = window.setTimeout(() => {
+      const el = findTarget(menuTarget);
+      const holder = el?.dataset["tourNav"];
+      if (holder === "Menu" || holder === "More") {
+        opened.current = menuTarget;
+        window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: holder === "Menu" ? "menu" : "more" }));
+      }
+    }, 450);
+    return () => window.clearTimeout(t);
+  }, [menuTarget, index]);
   // On phones a menu item may sit inside the ☰ menu.
   const inMenu = !!box && !!current?.target?.startsWith("nav:") && findTarget(current.target)?.dataset["tourNav"] === "Menu";
 
