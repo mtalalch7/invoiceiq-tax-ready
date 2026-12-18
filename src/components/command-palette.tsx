@@ -34,7 +34,7 @@ export function CommandPalette({ nav, business, canEdit }: { nav: Nav; business:
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Jump anywhere (Ctrl K)"
+      <button type="button" onClick={() => setOpen(true)} aria-label="Jump anywhere (Ctrl K)" data-tour="jump"
         className="inline-flex items-center gap-2 rounded-full border border-border bg-background/60 px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Search className="h-4 w-4" aria-hidden /><span className="hidden xl:inline">Jump to…</span>
         <kbd className="hidden rounded border border-border px-1.5 text-[10px] font-medium xl:inline">Ctrl K</kbd>

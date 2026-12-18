@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowBigUp, Check, Circle, Eye, EyeOff } from "lucide-react";
-import { passwordChecks } from "@/lib/password";
+import { looksLikeCapsLock, passwordChecks } from "@/lib/password";
 
 type Props = {
   id: string;
@@ -19,7 +19,11 @@ export function PasswordInput({ id, label, value, onChange, autoComplete, showRu
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
   const checkCaps = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState("CapsLock"));
-  const described = [caps ? `${id}-caps` : null, showRules ? `${id}-rules` : null].filter(Boolean).join(" ") || undefined;
+  // Phone keyboards don't report Caps Lock, so also warn when the last letters typed are all capitals.
+  const [focused, setFocused] = useState(false);
+  const capsGuess = focused && looksLikeCapsLock(value);
+  const warn = caps || capsGuess;
+  const described = [caps || (focused && looksLikeCapsLock(value)) ? `${id}-caps` : null, showRules ? `${id}-rules` : null].filter(Boolean).join(" ") || undefined;
 
   return (
     <div>
@@ -27,7 +31,8 @@ export function PasswordInput({ id, label, value, onChange, autoComplete, showRu
       <div className="relative mt-1">
         <input
           id={id} type={show ? "text" : "password"} autoComplete={autoComplete} className={input} value={value}
-          onChange={(e) => onChange(e.target.value)} onKeyDown={checkCaps} onKeyUp={checkCaps} onBlur={() => setCaps(false)}
+          onChange={(e) => onChange(e.target.value)} onKeyDown={checkCaps} onKeyUp={checkCaps} onFocus={() => setFocused(true)} onBlur={() => { setCaps(false); setFocused(false); }}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false}
           aria-describedby={described}
         />
         <button
@@ -37,9 +42,9 @@ export function PasswordInput({ id, label, value, onChange, autoComplete, showRu
           {show ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
         </button>
       </div>
-      {caps && (
+      {warn && (
         <p id={`${id}-caps`} role="status" className="mt-1.5 flex items-center gap-1.5 text-sm text-review">
-          <ArrowBigUp className="h-4 w-4" aria-hidden /> Caps Lock is on
+          <ArrowBigUp className="h-4 w-4" aria-hidden /> {caps ? "Caps Lock is on" : "Capital letters are on"}
         </p>
       )}
       {showRules && (

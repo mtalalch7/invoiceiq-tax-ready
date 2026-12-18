@@ -14,3 +14,13 @@ export function passwordChecks(pw: string): PasswordCheck[] {
 export function passwordOk(pw: string) {
   return passwordChecks(pw).every((c) => !c.required || c.ok);
 }
+
+/**
+ * Phones don't report Caps Lock, so guess from what was typed: the last letters are all capitals
+ * (at least two, with no small letters among them). Catches CAPS LOCK typing on a phone keyboard.
+ */
+export function looksLikeCapsLock(value: string): boolean {
+  const letters = value.replace(/[^A-Za-z]/g, "");
+  const tail = letters.slice(-3);
+  return tail.length >= 2 && tail === tail.toUpperCase();
+}

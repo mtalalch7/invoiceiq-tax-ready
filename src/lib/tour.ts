@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 
 export type TourStep = {
-  path: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings/bank-emails" | "/settings/team" | "/settings/plan";
+  path: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings/bank-emails" | "/settings/team" | "/settings/plan" | "/documents" | "/invoice" | "/settings/chat-apps";
   /** Which menu item the "Next" button names (matches the label in the header or settings tabs). */
   nav: string | null;
   /** What to spotlight: a data-tour value on the page, "nav:<Label>" for a menu item, or null for a centred card. */
@@ -73,6 +73,22 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
       body: "If we weren't sure about something we read, it waits for you here. Tap the card to check it.",
     });
   }
+  if (!filer) {
+    steps.push({
+      path: "/app", nav: null, target: "whatsapp", title: "Bills by WhatsApp",
+      body: "Connect once, then just send bill photos to InvoiceIQ on WhatsApp. They're saved for you.",
+    });
+  }
+  if (!student) {
+    steps.push({
+      path: "/app", nav: null, target: "health", title: "Health, alerts and forecast",
+      body: "Your business score, things we noticed (like double payments or a bill higher than usual), a 30-day cash forecast, and \"Explain my month\".",
+    });
+  }
+  steps.push({
+    path: "/app", nav: null, target: "jump", title: "Jump anywhere",
+    body: "Press Ctrl K (or tap here) and type where you want to go.",
+  });
   steps.push({
     path: "/app", nav: null, target: "cash", title: student ? "How long your money lasts" : "Your cash",
     body: "Enter the cash you have right now. After that it updates by itself: money you receive is added, and bills you pay are taken off.",
@@ -84,26 +100,34 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     });
     steps.push(
       {
-        path: "/upload", nav: "Upload", target: "kinds", title: "First, say what it is",
-        body: "\"I already paid\" for a receipt, \"I still need to pay\" for a bill with a due date, or \"Money I received\" when a client pays you. If something looks like it's in the wrong place, we'll kindly ask before saving.",
+        path: "/upload", nav: "Upload", target: "quick-upload", title: "Upload straight to InvoiceIQ",
+        body: "Add many photos or PDFs, or take photos one after another, then tap Read. We sort each one: paid, to pay, money in, or split if an advance was paid.",
       },
       {
-        path: "/upload", nav: "Upload", target: "dropzone", title: "Then add the photo",
-        body: "Take a photo or choose a file (JPG, PNG or PDF). We read the name, date and amount, and tell you exactly what we saved.",
+        path: "/upload", nav: "Upload", target: "kinds", title: "Or choose the section yourself",
+        body: "\"I already paid\", \"I still need to pay\" or \"Money I received\". Then add the photos below.",
       },
     );
   }
   steps.push(
     {
       path: "/review", nav: "Review", target: "nav:Review", title: "Review",
-      body: "Anything we weren't sure about lands here, with a short note saying why. Fix what's off, then Approve or Reject. Nothing here counts until you approve it.",
+      body: "Anything we weren't sure about lands here, with a short note saying why. Fix what's off, pick paid, to pay, money in or half paid, then Approve.",
     },
     {
       path: "/records", nav: student ? "Spending" : "Expenses", target: "records-tabs", title: student ? "Income and spending" : "Sales and expenses",
       body: student
         ? "Income and Spending each have their own page, with a total at the top, so the two never mix. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel."
-        : "Sales and Expenses each have their own page, with a total at the top, so the two never mix. Bank entries are under Bank transactions. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel.",
+        : "Sales and Expenses each have their own page, with a total at the top. Open a bill to Mark paid or record a part payment. You can also download everything as Excel.",
     },
+    {
+      path: "/documents", nav: "Your uploads", target: "nav:Your uploads", title: "Your uploads",
+      body: "Every photo and PDF you've uploaded, with what it became. Tap one to see it full size.",
+    },
+    ...(!student && !filer ? [{
+      path: "/invoice" as const, nav: "New invoice", target: "nav:New invoice", title: "Make an invoice",
+      body: "Make an invoice for a customer, send it on WhatsApp or as a PDF, and mark it paid when the money comes in.",
+    }] : []),
     {
       path: "/insights", nav: "Insights", target: "nav:Insights", title: "Insights",
       body: "Your sales and expenses side by side each month, with profit, plus where your money goes by category and your biggest shops.",

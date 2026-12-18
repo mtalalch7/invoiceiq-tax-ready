@@ -23,7 +23,7 @@ describe("guided tour", () => {
   it("visits every page and ends on the right plan", () => {
     const biz = tourSteps("business", "owner");
     expect([...new Set(biz.map((x) => x.path))]).toEqual([
-      "/app", "/upload", "/review", "/records", "/insights", "/statements", "/tax-pack",
+      "/app", "/upload", "/review", "/records", "/documents", "/invoice", "/insights", "/statements", "/tax-pack",
       "/settings/bank-emails", "/settings/team", "/settings/plan",
     ]);
     expect(biz.at(-1)?.title).toBe("Upgrade to Pro");
