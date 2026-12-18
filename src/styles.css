@@ -211,12 +211,12 @@ a.bg-primary, button.bg-primary, label.bg-primary {
 }
 a.bg-primary:hover, button.bg-primary:not(:disabled):hover { filter: brightness(1.08); transform: translateY(-1px); }
 .text-gradient { background-image: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.glass-header { background: color-mix(in oklab, var(--background) 72%, transparent); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+.glass-header { background: color-mix(in oklab, var(--background) 88%, transparent); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
 /* Coloured accent strips for the big Home numbers. */
 .accent-top { position: relative; overflow: hidden; }
 .accent-top::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--accent-strip, var(--brand-gradient)); }
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.rise-in { animation: rise-in .45s ease-out both; }
+.rise-in { animation: rise-in .45s ease-out backwards; }
 @media (prefers-reduced-motion: reduce) { .rise-in, a.rounded-2xl.bg-card:hover, a.bg-primary:hover { animation: none; transform: none; } }
 @media print { body { background-image: none; } .bg-card { backdrop-filter: none; box-shadow: none !important; } }
 
@@ -231,8 +231,9 @@ a.bg-primary:hover, button.bg-primary:not(:disabled):hover { filter: brightness(
 @keyframes gradient-pan { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 
 /* Every page slides and fades in; its cards follow one after another. */
-main:not([data-sidebar]) { animation: page-in .45s cubic-bezier(.2,.8,.2,1) both; }
-main > *, main .grid > * { animation: stagger-in .5s cubic-bezier(.2,.8,.2,1) both; }
+/* "backwards", not "both": once finished, the animation leaves no transform behind, so fixed dialogs inside a page still cover the screen. */
+main:not([data-sidebar]) { animation: page-in .45s cubic-bezier(.2,.8,.2,1) backwards; }
+main > *, main .grid > * { animation: stagger-in .5s cubic-bezier(.2,.8,.2,1) backwards; }
 main > *:nth-child(2), main .grid > *:nth-child(2) { animation-delay: .06s; }
 main > *:nth-child(3), main .grid > *:nth-child(3) { animation-delay: .12s; }
 main > *:nth-child(4), main .grid > *:nth-child(4) { animation-delay: .18s; }
@@ -244,7 +245,8 @@ button, a[class*="rounded"], label[class*="rounded"] { transition: transform .15
 button:not(:disabled):active, a[class*="rounded"]:active, label[class*="rounded"]:active { transform: scale(.96); }
 button.border:not(:disabled):hover, a.border:not(.bg-card):hover { border-color: color-mix(in oklab, var(--brand-1) 55%, var(--border)); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--brand-1) 60%, transparent); }
 /* A light sweeps across the main buttons on hover. */
-a.bg-primary, button.bg-primary, label.bg-primary { position: relative; overflow: hidden; background-size: 200% 200%; }
+a.bg-primary, button.bg-primary, label.bg-primary { overflow: hidden; background-size: 200% 200%; }
+:is(a, button, label).bg-primary:not(.fixed):not(.absolute):not(.sticky) { position: relative; }
 a.bg-primary::after, button.bg-primary::after, label.bg-primary::after {
   content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent);
@@ -259,8 +261,8 @@ a.bg-primary:hover, button.bg-primary:not(:disabled):hover { box-shadow: 0 12px 
 /* Cards lift on hover. */
 .rounded-2xl.bg-card:hover { box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -20px rgb(16 24 40 / 0.35); }
 /* Menus, dialogs and the Jump to box pop in. */
-[role="menu"], [role="listbox"] { animation: pop-in .18s ease-out both; }
-[role="dialog"] { animation: fade-in .2s ease-out both; }
+[role="menu"], [role="listbox"] { animation: pop-in .18s ease-out backwards; }
+[role="dialog"] { animation: fade-in .2s ease-out backwards; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* Gradient text and the accent strips slowly shift colour. */
 .text-gradient, .accent-top::before { background-size: 200% 200%; animation: gradient-pan 8s ease-in-out infinite; }

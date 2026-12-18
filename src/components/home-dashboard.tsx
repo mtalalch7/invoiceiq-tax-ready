@@ -18,7 +18,7 @@ import type { Workspace } from "@/lib/workspace";
 import { formatPkr, isOwner, readsUsedThisMonth } from "@/lib/settings";
 import { adjustCash, cashDelta } from "@/lib/money-flow";
 import {
-  cashRunway, dueSoon, goalMonthlyNeed, isoDate, monthLabel, niceDate, monthSummary, pctChange, prevMonthKey, recurringPayments, salesInMonth, spendByCategory, studentRunway,
+  cashRunway, dueSoon, owedBills, goalMonthlyNeed, isoDate, monthLabel, niceDate, monthSummary, pctChange, prevMonthKey, recurringPayments, salesInMonth, spendByCategory, studentRunway,
 } from "@/lib/insights";
 import type { HomeBill } from "@/lib/insights";
 
@@ -85,13 +85,14 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
 function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeData }) {
   const today = new Date();
   const { business } = workspace;
-  const due = dueSoon(data.bills, today, 7);
+  const owed = owedBills(data.bills, data.txns);
+  const due = dueSoon(owed, today, 7);
   const month = isoDate(today).slice(0, 7);
   const prev = prevMonthKey(month);
   const now = monthSummary(data.txns, data.bills, month);
   const before = monthSummary(data.txns, data.bills, prev);
   const used = readsUsedThisMonth(business.month_usage, business.usage_month);
-  const runway = cashRunway(business.cash_balance, data.bills, today, 14);
+  const runway = cashRunway(business.cash_balance, owed, today, 14);
   const todayIso = isoDate(today);
   const prevLabel = monthLabel(prev);
 
@@ -118,6 +119,7 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
                   <span className="min-w-0 truncate">{b.vendor ?? "Bill"}</span>
                   <span className="shrink-0 text-right">
                     <span className="font-medium">{formatPkr(b.total)}</span>
+                    {b.paid ? <span className="ml-1 text-xs text-muted-foreground">left of {formatPkr(b.full_total ?? null)}</span> : null}
                     <span className={`ml-2 ${b.due_date! < todayIso ? "font-medium text-destructive" : "text-muted-foreground"}`}>
                       {b.due_date! < todayIso ? `overdue ${niceDate(b.due_date!)}` : niceDate(b.due_date!)}
                     </span>

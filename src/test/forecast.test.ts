@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { businessHealth, cashForecast, notices } from "@/lib/forecast";
+import { businessHealth, cashForecast, monthFacts, notices } from "@/lib/forecast";
 import type { HomeBill, HomeTxn } from "@/lib/insights";
 
 const today = new Date(2026, 11, 18);
@@ -72,5 +72,24 @@ describe("businessHealth", () => {
     expect(h.score).toBeLessThan(60);
     expect(h.parts.find((p) => p.key === "bills")?.score).toBe(5);
     expect(h.tip).toBeTruthy();
+  });
+});
+
+describe("monthFacts", () => {
+  it("states sales, expenses, profit vs last month, top spend and bills due, and hands the AI those figures", () => {
+    const txns = [txn("s1", "2026-12-05", "in", 50000), txn("s2", "2026-11-05", "in", 40000), txn("o1", "2026-12-06", "out", 10000)];
+    const bills = [bill("b1", "LESCO", "2026-12-02", 8000), bill("b2", "PTCL", "2026-12-10", 4500, "unpaid", "2026-12-15")];
+    const f = monthFacts(bills, txns, today, null);
+    expect(f.lines[0]).toContain("Rs 50,000");
+    expect(f.lines[0]).toContain("Rs 22,500");
+    expect(f.lines[1]).toContain("a profit of Rs 27,500");
+    expect(f.lines[1]).toContain("November you had a profit of Rs 40,000");
+    expect(f.lines.join(" ")).toContain("1 unpaid bill due in the next 2 weeks (Rs 4,500 still to pay), 1 already overdue");
+    expect(f.question).toContain("Rs 50,000");
+    expect(f.question.length).toBeLessThanOrEqual(1000);
+  });
+  it("says a loss plainly", () => {
+    const f = monthFacts([bill("b1", "Rent", "2026-12-01", 45000)], [txn("s1", "2026-12-05", "in", 5000)], today, null);
+    expect(f.lines[1]).toContain("a loss of Rs 40,000");
   });
 });

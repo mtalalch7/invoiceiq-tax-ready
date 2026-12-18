@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Info, LoaderCircle, PartyPopper, Sparkles, TrendingUp } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { askAgent, EXPLAIN_MONTH_QUESTION } from "@/lib/ask";
-import { businessHealth, cashForecast, notices, type Forecast } from "@/lib/forecast";
+import { askAgent } from "@/lib/ask";
+import { businessHealth, cashForecast, monthFacts, notices, type Forecast, type MonthFacts } from "@/lib/forecast";
 import { niceDate, type HomeBill, type HomeTxn } from "@/lib/insights";
 import { formatPkr } from "@/lib/settings";
 
@@ -17,6 +17,7 @@ export function SmartHome({ bills, txns, balance, reviewCount }: { bills: HomeBi
   const list = useMemo(() => notices(bills, txns, today, forecast), [bills, txns, today, forecast]);
   const health = useMemo(() => businessHealth(bills, txns, today, forecast, reviewCount), [bills, txns, today, forecast, reviewCount]);
   const color = health.score >= 80 ? "var(--color-primary)" : health.score >= 60 ? "var(--color-primary)" : health.score >= 40 ? "var(--color-review)" : "var(--color-destructive)";
+  const facts = useMemo(() => monthFacts(bills, txns, today, forecast), [bills, txns, today, forecast]);
   const score = useCountUp(health.score, 1100);
   const deg = Math.round((score / 100) * 360);
 
@@ -68,7 +69,7 @@ export function SmartHome({ bills, txns, balance, reviewCount }: { bills: HomeBi
               })}
             </ul>
           )}
-          <ExplainMonth />
+          <ExplainMonth facts={facts} />
         </section>
       </div>
 
@@ -77,15 +78,16 @@ export function SmartHome({ bills, txns, balance, reviewCount }: { bills: HomeBi
   );
 }
 
-/** One tap: the AI agent explains this month from the customer's own records. */
-function ExplainMonth() {
+/** One tap: this month in plain words, worked out from the user's records, plus one AI suggestion. */
+function ExplainMonth({ facts }: { facts: MonthFacts }) {
   const [busy, setBusy] = useState(false);
-  const [answer, setAnswer] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const [tip, setTip] = useState<string | null>(null);
   async function run() {
-    setBusy(true); setError(null); setAnswer(null);
-    const r = await askAgent(EXPLAIN_MONTH_QUESTION, async () => (await supabase.auth.getSession()).data.session?.access_token);
-    if ("answer" in r) setAnswer(r.answer); else setError(r.error);
+    setBusy(true); setShown(true); setTip(null);
+    const r = await askAgent(facts.question, async () => (await supabase.auth.getSession()).data.session?.access_token);
+    // The AI only adds a suggestion; if it can't (no plan, offline, or it declines) the figures still stand.
+    if ("answer" in r && !/only help with/i.test(r.answer)) setTip(r.answer.trim());
     setBusy(false);
   }
   return (
@@ -93,12 +95,24 @@ function ExplainMonth() {
       <button type="button" data-explain onClick={() => void run()} disabled={busy}
         className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {busy ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden /> : <Sparkles className="h-4 w-4" aria-hidden />}
-        {busy ? "Reading your month…" : answer ? "Explain again" : "Explain my month"}
+        {busy ? "Reading your month…" : shown ? "Explain again" : "Explain my month"}
       </button>
-      <span className="ml-2 text-xs text-muted-foreground">AI summary from your own records</span>
+      <span className="ml-2 text-xs text-muted-foreground">From your own records, with an AI suggestion</span>
       <div aria-live="polite">
-        {answer && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-muted p-4 text-sm">{answer}</p>}
-        {error && <p className="mt-3 rounded-md border border-destructive p-3 text-sm text-destructive">{error}</p>}
+        {shown && (
+          <div className="mt-3 rounded-xl bg-muted p-4 text-sm">
+            <ul className="list-disc space-y-1.5 pl-5">
+              {facts.lines.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+            {busy && <p className="mt-3 text-xs text-muted-foreground">Asking the AI for a suggestion…</p>}
+            {tip && (
+              <p className="mt-3 flex gap-2 rounded-lg border border-primary/30 bg-card p-3">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+                <span><span className="font-semibold">Suggestion: </span>{tip}</span>
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

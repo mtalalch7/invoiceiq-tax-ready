@@ -7,7 +7,8 @@ import { Download, FileText, Lock, X } from "lucide-react";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { loadMembership } from "@/lib/workspace";
 import { supabase } from "@/lib/supabase";
-import { markBillPaid, markBillUnpaid } from "@/lib/money-flow";
+import { localToday, markBillPaid, markBillUnpaid, recordPartPayment } from "@/lib/money-flow";
+import { paidByBill } from "@/lib/insights";
 import { isSampleBill } from "@/lib/uploads";
 import {
   bankLabel, canExport, downloadRecordsWorkbook, exportLocked,
@@ -117,7 +118,7 @@ function RecordsPage() {
               ))}
             </div>
             {tab === "expenses"
-              ? <BillsTab bills={query.data.bills} search={search} setSearch={setSearch} title={labels.expenses} />
+              ? <BillsTab bills={query.data.bills} txns={query.data.transactions} search={search} setSearch={setSearch} title={labels.expenses} />
               : tab === "sales"
                 ? <TransactionsTab txns={sales} search={search} setSearch={setSearch} hideDirection title={labels.sales} personal={query.data.personal} />
                 : <TransactionsTab txns={query.data.transactions} search={search} setSearch={setSearch} title="Bank transactions" personal={query.data.personal} />}
@@ -165,8 +166,11 @@ function Select({ label, value, options, onChange }: { label: string; value: str
 }
 const opts = (v: string[]) => v.map((x) => ({ value: x, label: x }));
 
-function BillsTab({ bills, search, setSearch, title }: TabProps & { bills: RecordBill[]; title: string }) {
+function BillsTab({ bills, txns, search, setSearch, title }: TabProps & { bills: RecordBill[]; txns: RecordTxn[]; title: string }) {
   const [open, setOpen] = useState<RecordBill | null>(null);
+  // Advances and part payments are payments linked to the bill.
+  const paid = useMemo(() => paidByBill(txns.map((t) => ({ ...t, bill_id: t.bill_id ?? null }))), [txns]);
+  const left = (b: RecordBill) => (b.status === "unpaid" ? Math.max(0, Number(b.total ?? 0) - (paid.get(b.id) ?? 0)) : 0);
   const filtered = useMemo(() => bills.filter((b) =>
     (!search.vendor || (b.vendor ?? "").toLowerCase().includes(search.vendor.toLowerCase())) &&
     (!search.bmonth || (b.bill_date ?? "").startsWith(search.bmonth)) &&
@@ -174,7 +178,7 @@ function BillsTab({ bills, search, setSearch, title }: TabProps & { bills: Recor
     (!search.bstatus || b.status === search.bstatus)), [bills, search]);
   const months = uniq(bills.map((b) => b.bill_date?.slice(0, 7) ?? null)).reverse();
   const total = filtered.filter((b) => b.status === "paid" || b.status === "unpaid").reduce((sum, b) => sum + Number(b.total ?? 0), 0);
-  const unpaid = filtered.filter((b) => b.status === "unpaid").reduce((sum, b) => sum + Number(b.total ?? 0), 0);
+  const unpaid = filtered.filter((b) => b.status === "unpaid").reduce((sum, b) => sum + left(b), 0);
   if (bills.length === 0) return <EmptyTab text="No bills yet. Upload a photo of a bill or receipt and it shows up here." to="/upload" cta="Upload a bill" />;
   return (
     <section className="mt-6">
@@ -197,13 +201,15 @@ function BillsTab({ bills, search, setSearch, title }: TabProps & { bills: Recor
               </button>
               <div className="text-right">
                 <p className="font-medium">{money(b.total)}</p>
-                <StatusPill status={b.status} />
+                {b.status === "unpaid" && (paid.get(b.id) ?? 0) > 0
+                  ? <PartPill paid={paid.get(b.id)!} left={left(b)} />
+                  : <StatusPill status={b.status} />}
               </div>
             </li>
           ))}
         </ul>
       )}
-      {open && <BillDialog bill={open} onClose={() => setOpen(null)} onChange={setOpen} />}
+      {open && <BillDialog key={open.id} bill={open} paid={paid.get(open.id) ?? 0} onClose={() => setOpen(null)} onChange={setOpen} />}
     </section>
   );
 }
@@ -211,6 +217,17 @@ function BillsTab({ bills, search, setSearch, title }: TabProps & { bills: Recor
 function StatusPill({ status }: { status: string }) {
   const cls = status === "needs_review" ? "bg-review-soft text-review" : status === "paid" || status === "confirmed" ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground";
   return <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${cls}`}>{statusLabel(status)}</span>;
+}
+
+/** A part-paid bill: how much was paid and how much is left, with a small progress bar. */
+function PartPill({ paid, left }: { paid: number; left: number }) {
+  const pct = Math.min(100, Math.round((paid / (paid + left || 1)) * 100));
+  return (
+    <span className="mt-1 inline-flex flex-col items-end gap-1">
+      <span className="rounded-full bg-review-soft px-2 py-0.5 text-xs font-semibold text-review">Part paid · {money(left)} left</span>
+      <span className="h-1 w-24 overflow-hidden rounded-full bg-muted" aria-hidden><span className="block h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></span>
+    </span>
+  );
 }
 
 function TotalBar({ label, value, extra }: { label: string; value: number; extra?: string | undefined }) {
@@ -235,10 +252,26 @@ function Empty() {
   return <p className="mt-5 rounded-xl border border-border px-5 py-10 text-center text-muted-foreground">No records match these filters.</p>;
 }
 
-function BillDialog({ bill, onClose, onChange }: { bill: RecordBill; onClose: () => void; onChange: (b: RecordBill) => void }) {
+function BillDialog({ bill, paid, onClose, onChange }: { bill: RecordBill; paid: number; onClose: () => void; onChange: (b: RecordBill) => void }) {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paidNow, setPaidNow] = useState(paid);
+  const total = Number(bill.total ?? 0);
+  const owed = bill.status === "unpaid" ? Math.max(0, total - paidNow) : 0;
+  const [payOpen, setPayOpen] = useState(false);
+  const [pay, setPay] = useState({ amount: "", date: localToday(), advance: false });
+  async function savePart() {
+    setBusy(true); setError(null);
+    const amount = Number(pay.amount.replace(/,/g, ""));
+    const r = await recordPartPayment(bill, amount, pay.date, pay.advance);
+    setBusy(false);
+    if (r.error) { setError(r.error); return; }
+    setPaidNow(paidNow + amount); setPayOpen(false); setPay({ amount: "", date: localToday(), advance: false });
+    if (r.left <= 0) onChange({ ...bill, status: "paid" });
+    toast.success(r.left <= 0 ? "Bill fully paid — cash balance updated" : `Payment saved. ${money(r.left)} still to pay.`);
+    await queryClient.invalidateQueries();
+  }
   const file = useQuery({
     queryKey: ["signed-file", "bills", bill.file_path], enabled: Boolean(bill.file_path), staleTime: 45 * 60 * 1000,
     queryFn: async () => {
@@ -284,11 +317,40 @@ function BillDialog({ bill, onClose, onChange }: { bill: RecordBill; onClose: ()
             {[["Date", bill.bill_date ?? "—"], ["Due date", bill.due_date ?? "—"], ["Total", money(bill.total)], ["Tax", money(bill.tax)], ["Category", bill.category ?? "—"], ["Status", statusLabel(bill.status)]].map(([k, v]) => (
               <div key={k} className="flex justify-between gap-4"><dt className="text-muted-foreground">{k}</dt><dd className="font-medium">{v}</dd></div>
             ))}
+            {paidNow > 0 && (
+              <div className="rounded-xl border border-border bg-muted/50 p-3">
+                <div className="flex justify-between gap-4"><span className="text-muted-foreground">Paid so far</span><span className="font-medium">{money(Math.min(paidNow, total || paidNow))}</span></div>
+                <div className="mt-1 flex justify-between gap-4"><span className="text-muted-foreground">Still to pay</span><span className="font-semibold text-review">{money(owed)}</span></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden><div className="h-full rounded-full bg-primary" style={{ width: `${total ? Math.min(100, (paidNow / total) * 100) : 100}%` }} /></div>
+              </div>
+            )}
+            {bill.status === "unpaid" && owed > 0 && (payOpen ? (
+              <form className="space-y-2 rounded-xl border border-primary/40 p-3" onSubmit={(e) => { e.preventDefault(); void savePart(); }}>
+                <p className="font-medium">Record a part payment or advance</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="block text-xs font-medium">Amount paid (Rs)
+                    <input className={inputClass} inputMode="decimal" autoFocus placeholder={`Up to ${owed.toLocaleString("en-PK")}`} value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
+                  </label>
+                  <label className="block text-xs font-medium">Date paid
+                    <input className={inputClass} type="date" value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} />
+                  </label>
+                </div>
+                <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={pay.advance} onChange={(e) => setPay({ ...pay, advance: e.target.checked })} /> This was an advance (paid before the bill came)</label>
+                <div className="flex gap-2">
+                  <button type="submit" disabled={busy} className="rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">Save payment</button>
+                  <button type="button" onClick={() => setPayOpen(false)} className="rounded-md border border-border px-3 py-2 text-sm">Cancel</button>
+                </div>
+              </form>
+            ) : (
+              <button type="button" onClick={() => setPayOpen(true)} className="w-full rounded-md border border-border px-4 py-2.5 font-medium hover:bg-muted">
+                Paid part of it? Record a part payment
+              </button>
+            ))}
             {error && <p className="text-destructive">{error}</p>}
             {canPay ? (
               <button disabled={busy} onClick={() => setStatus(bill.status === "paid" ? "unpaid" : "paid")}
                 className="mt-4 w-full rounded-md bg-primary px-4 py-2.5 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-                {bill.status === "paid" ? "Mark unpaid" : "Mark paid"}
+                {bill.status === "paid" ? "Mark unpaid" : paidNow > 0 ? `Pay the rest (${money(owed)})` : "Mark paid"}
               </button>
             ) : bill.status === "needs_review" ? (
               <Link to="/review" className="mt-4 block rounded-md border border-border px-4 py-2.5 text-center font-medium hover:bg-muted">Review this bill first</Link>

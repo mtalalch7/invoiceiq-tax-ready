@@ -7,6 +7,8 @@ export type HomeTxn = {
 export type HomeBill = {
   id: string; vendor: string | null; bill_date: string | null; due_date: string | null;
   total: number | null; category: string | null; status: string;
+  /** Set by owedBills on a part-paid bill: what was paid so far, and the bill's full total. */
+  paid?: number; full_total?: number;
 };
 export type Goal = { id: string; name: string; target: number; saved: number; target_date: string | null };
 
@@ -34,6 +36,39 @@ const confirmedOut = (t: HomeTxn) => t.status === "confirmed" && t.direction ===
 const confirmedIn = (t: HomeTxn) => t.status === "confirmed" && t.direction === "in";
 const billCounts = (b: HomeBill) => b.status === "unpaid" || b.status === "paid";
 
+/** Confirmed payments made against each bill so far: advances, part payments and bank matches. */
+export function paidByBill(txns: HomeTxn[]): Map<string, number> {
+  const paid = new Map<string, number>();
+  for (const t of txns) if (t.bill_id && confirmedOut(t)) paid.set(t.bill_id, (paid.get(t.bill_id) ?? 0) + Number(t.amount));
+  return paid;
+}
+
+/** The part of a bill no payment covers yet. Payments count as spending on their own dates; this rest counts on the bill date. */
+function billRest(paid: Map<string, number>) {
+  return (b: HomeBill) => Math.max(0, Number(b.total ?? 0) - (paid.get(b.id) ?? 0));
+}
+
+/** How much is still owed on an unpaid bill after any advance or part payments. */
+export function amountLeft(b: HomeBill, paid: Map<string, number>): number {
+  return b.status === "unpaid" ? Math.max(0, Number(b.total ?? 0) - (paid.get(b.id) ?? 0)) : 0;
+}
+
+/**
+ * Bills with each part-paid unpaid bill's total replaced by what is still owed (and the paid amount noted),
+ * for "what's due" maths. An unpaid bill already covered by its payments drops out.
+ */
+export function owedBills(bills: HomeBill[], txns: HomeTxn[]): HomeBill[] {
+  const paid = paidByBill(txns);
+  const out: HomeBill[] = [];
+  for (const b of bills) {
+    const p = paid.get(b.id) ?? 0;
+    if (b.status !== "unpaid" || p <= 0) { out.push(b); continue; }
+    const left = amountLeft(b, paid);
+    if (left > 0) out.push({ ...b, total: left, paid: p, full_total: Number(b.total ?? 0) });
+  }
+  return out;
+}
+
 /** Unpaid bills due within `days` (overdue ones included), soonest first. */
 export function dueSoon(bills: HomeBill[], today: Date, days = 7): HomeBill[] {
   const limit = isoDate(addDays(today, days));
@@ -42,13 +77,13 @@ export function dueSoon(bills: HomeBill[], today: Date, days = 7): HomeBill[] {
     .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
 }
 
-/** Money out in a month: confirmed outgoing transactions plus bills not already linked to a transaction. */
+/** Money out in a month: confirmed outgoing payments, plus the part of each bill that no payment covers yet. */
 export function spendInMonth(txns: HomeTxn[], bills: HomeBill[], month: string): number {
-  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const rest = billRest(paidByBill(txns));
   const t = txns.filter((x) => confirmedOut(x) && monthKey(x.txn_date) === month).reduce((s, x) => s + Number(x.amount), 0);
   const b = bills
-    .filter((x) => billCounts(x) && x.bill_date && monthKey(x.bill_date) === month && !linked.has(x.id))
-    .reduce((s, x) => s + Number(x.total ?? 0), 0);
+    .filter((x) => billCounts(x) && x.bill_date && monthKey(x.bill_date) === month)
+    .reduce((s, x) => s + rest(x), 0);
   return t + b;
 }
 
@@ -96,10 +131,10 @@ export function studentRunway(balance: number | null, txns: HomeTxn[], bills: Ho
   if (balance == null) return { kind: "no_balance" };
   const from = isoDate(addDays(today, -30));
   const to = isoDate(today);
-  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const rest = billRest(paidByBill(txns));
   const spent =
     txns.filter((t) => confirmedOut(t) && t.txn_date > from && t.txn_date <= to).reduce((s, t) => s + Number(t.amount), 0) +
-    bills.filter((b) => billCounts(b) && b.bill_date && b.bill_date > from && b.bill_date <= to && !linked.has(b.id)).reduce((s, b) => s + Number(b.total ?? 0), 0);
+    bills.filter((b) => billCounts(b) && b.bill_date && b.bill_date > from && b.bill_date <= to).reduce((s, b) => s + rest(b), 0);
   if (spent <= 0) return { kind: "no_spend" };
   const perDay = spent / 30;
   const until = addDays(today, Math.floor(Number(balance) / perDay));
@@ -115,11 +150,11 @@ export function studentRunway(balance: number | null, txns: HomeTxn[], bills: Ho
 
 /** Spend per category in a month, largest first. */
 export function spendByCategory(txns: HomeTxn[], bills: HomeBill[], month: string) {
-  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const rest = billRest(paidByBill(txns));
   const totals = new Map<string, number>();
-  const add = (cat: string | null, n: number) => totals.set(cat || "Other", (totals.get(cat || "Other") ?? 0) + n);
+  const add = (cat: string | null, n: number) => { if (n > 0) totals.set(cat || "Other", (totals.get(cat || "Other") ?? 0) + n); };
   txns.filter((t) => confirmedOut(t) && monthKey(t.txn_date) === month).forEach((t) => add(t.category, Number(t.amount)));
-  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month && !linked.has(b.id)).forEach((b) => add(b.category, Number(b.total ?? 0)));
+  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month).forEach((b) => add(b.category, rest(b)));
   return [...totals.entries()].map(([category, total]) => ({ category, total })).sort((a, b) => b.total - a.total);
 }
 
@@ -170,11 +205,11 @@ export function spendByMonth(txns: HomeTxn[], bills: HomeBill[], today: Date, co
 }
 
 export function topCounterparties(txns: HomeTxn[], bills: HomeBill[], limit = 5) {
-  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const rest = billRest(paidByBill(txns));
   const totals = new Map<string, number>();
-  const add = (n: string | null, v: number) => { const k = (n || "").trim(); if (k) totals.set(k, (totals.get(k) ?? 0) + v); };
+  const add = (n: string | null, v: number) => { const k = (n || "").trim(); if (k && v > 0) totals.set(k, (totals.get(k) ?? 0) + v); };
   txns.filter(confirmedOut).forEach((t) => add(t.counterparty || t.description, Number(t.amount)));
-  bills.filter((b) => billCounts(b) && !linked.has(b.id)).forEach((b) => add(b.vendor, Number(b.total ?? 0)));
+  bills.filter((b) => billCounts(b)).forEach((b) => add(b.vendor, rest(b)));
   return [...totals.entries()].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, limit);
 }
 
@@ -219,7 +254,7 @@ export function pctChange(now: number, before: number): number | null {
 
 /** Everything the monthly report shows, for one "YYYY-MM" month. */
 export function monthlyReport(txns: HomeTxn[], bills: HomeBill[], month: string, limit = 5) {
-  const linked = new Set(txns.map((t) => t.bill_id).filter(Boolean));
+  const rest = billRest(paidByBill(txns));
   const sum = monthSummary(txns, bills, month);
   const customers = new Map<string, number>();
   txns.filter((t) => confirmedIn(t) && monthKey(t.txn_date) === month).forEach((t) => {
@@ -231,12 +266,12 @@ export function monthlyReport(txns: HomeTxn[], bills: HomeBill[], month: string,
     const k = (t.counterparty || t.description || "Not named").trim();
     vendors.set(k, (vendors.get(k) ?? 0) + Number(t.amount));
   });
-  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month && !linked.has(b.id)).forEach((b) => {
+  bills.filter((b) => billCounts(b) && b.bill_date && monthKey(b.bill_date) === month && rest(b) > 0).forEach((b) => {
     const k = (b.vendor || "Not named").trim();
-    vendors.set(k, (vendors.get(k) ?? 0) + Number(b.total ?? 0));
+    vendors.set(k, (vendors.get(k) ?? 0) + rest(b));
   });
   const top = (m: Map<string, number>) => [...m.entries()].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total).slice(0, limit);
-  const due = bills.filter((b) => b.status === "unpaid" && b.due_date && monthKey(b.due_date) <= month)
+  const due = owedBills(bills, txns).filter((b) => b.status === "unpaid" && b.due_date && monthKey(b.due_date) <= month)
     .sort((a, b) => a.due_date!.localeCompare(b.due_date!));
   return { ...sum, categories: spendByCategory(txns, bills, month).slice(0, limit), customers: top(customers), vendors: top(vendors), due };
 }

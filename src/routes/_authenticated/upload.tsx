@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
@@ -20,7 +20,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, reviewReasons, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
+import { recordPartPayment, applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, reviewReasons, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -389,6 +389,44 @@ async function discardBill(bill: { id: string; business_id: string }) {
   }
 }
 
+/** For a bill saved as "still need to pay": record an advance or part payment already made on it. */
+function PartPayInline({ bill }: { bill: FlowBill }) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (done) return <p className="basis-full rounded-md bg-accent px-3 py-1.5 text-sm text-accent-foreground">{done}</p>;
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
+        Paid some already (advance)?
+      </button>
+    );
+  }
+  async function save() {
+    setBusy(true); setError(null);
+    const n = Number(amount.replace(/,/g, ""));
+    const r = await recordPartPayment(bill, n, localToday(), true);
+    setBusy(false);
+    if (r.error) { setError(r.error); return; }
+    setDone(r.left > 0 ? `Advance of Rs ${n.toLocaleString("en-PK")} saved. Rs ${r.left.toLocaleString("en-PK")} still to pay.` : "Saved. This bill is now fully paid.");
+    await qc.invalidateQueries();
+  }
+  return (
+    <form className="flex basis-full flex-wrap items-end gap-2 rounded-lg border border-primary/40 p-3" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label className="text-xs font-medium">How much did you already pay? (Rs)
+        <input autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={bill.total ? `Up to ${Number(bill.total).toLocaleString("en-PK")}` : ""}
+          className="mt-1 block w-44 rounded-md border border-input bg-background px-3 py-1.5 text-sm" />
+      </label>
+      <button type="submit" disabled={busy} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60">Save</button>
+      <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm">Cancel</button>
+      {error && <p className="basis-full text-sm text-destructive">{error}</p>}
+    </form>
+  );
+}
+
 function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void; onCancel: () => void }) {
   const working = item.status === "uploading" || item.status === "reading";
   const label = item.status === "uploading" ? "Uploading"
@@ -444,6 +482,9 @@ function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; on
             )}
             {item.status === "needs_review" && (
               <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Check it now</Link>
+            )}
+            {item.status === "saved" && item.kind === "to_pay" && item.bill && "id" in item.bill && (
+              <PartPayInline bill={item.bill as unknown as FlowBill} />
             )}
             {item.status === "saved" && (
               <Link to="/records" search={item.kind === "received" ? { tab: "sales" } : item.bill?.vendor ? { vendor: item.bill.vendor } : {}} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-foreground hover:bg-accent/80">

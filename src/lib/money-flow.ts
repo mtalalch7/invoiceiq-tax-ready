@@ -58,23 +58,63 @@ export type FlowBill = {
 export const localToday = () => new Date().toLocaleDateString("en-CA");
 const today = localToday;
 
-/** Mark a bill paid, record the payment as money out, and lower the cash balance. */
+/** What has been paid on a bill so far (advances and part payments included). */
+async function paidSoFar(billId: string): Promise<number> {
+  const { data } = await supabase.from("transactions").select("amount")
+    .eq("bill_id", billId).eq("direction", "out").eq("status", "confirmed");
+  return (data ?? []).reduce((s, t) => s + Number(t.amount), 0);
+}
+
+/** Mark a bill paid, record what was still owed as money out, and lower the cash balance. */
 export async function markBillPaid(bill: FlowBill): Promise<string | null> {
   const { error } = await supabase.from("bills").update({ status: "paid" }).eq("id", bill.id).eq("business_id", bill.business_id);
   if (error) return error.message;
-  if (bill.total != null && Number(bill.total) > 0) {
-    const { data: existing } = await supabase.from("transactions").select("id")
-      .eq("bill_id", bill.id).eq("source", "bill").eq("status", "confirmed").limit(1);
-    if (!existing?.length) {
+  const total = Number(bill.total ?? 0);
+  if (total > 0) {
+    const already = await paidSoFar(bill.id);
+    const rest = Math.round((total - already) * 100) / 100;
+    if (rest > 0) {
       await supabase.from("transactions").insert({
-        business_id: bill.business_id, bill_id: bill.id, amount: Number(bill.total), direction: "out",
-        source: "bill", status: "confirmed", txn_date: bill.bill_date || today(),
-        counterparty: bill.vendor, description: `Paid ${bill.vendor || "bill"}`, category: bill.category,
+        business_id: bill.business_id, bill_id: bill.id, amount: rest, direction: "out",
+        source: "bill", status: "confirmed", txn_date: already > 0 ? today() : bill.bill_date || today(),
+        counterparty: bill.vendor, description: already > 0 ? `Final payment to ${bill.vendor || "bill"}` : `Paid ${bill.vendor || "bill"}`, category: bill.category,
       });
-      await adjustCash(bill.business_id, cashDelta("paid", bill.total));
+      await adjustCash(bill.business_id, cashDelta("paid", rest));
     }
   }
   return null;
+}
+
+/** Check a part payment or advance before saving it. Returns a message to show, or null when it's fine. */
+export function partPaymentError(amount: number, total: number | null, paid: number): string | null {
+  if (!Number.isFinite(amount) || amount <= 0) return "Type how much you paid.";
+  const left = Math.round((Number(total ?? 0) - paid) * 100) / 100;
+  if (total != null && Number(total) > 0 && amount > left + 0.001) {
+    return `That's more than the Rs ${left.toLocaleString("en-PK")} still owed on this bill.`;
+  }
+  return null;
+}
+
+/**
+ * Record an advance or part payment on a bill: saved as money out linked to the bill, taken off the cash balance.
+ * The bill stays unpaid with the rest still owed, and becomes paid once payments reach its total.
+ */
+export async function recordPartPayment(bill: FlowBill, amount: number, date = today(), advance = false): Promise<{ error: string | null; left: number }> {
+  const total = Number(bill.total ?? 0);
+  const already = await paidSoFar(bill.id);
+  const problem = partPaymentError(amount, bill.total, already);
+  if (problem) return { error: problem, left: Math.max(0, total - already) };
+  const { error } = await supabase.from("transactions").insert({
+    business_id: bill.business_id, bill_id: bill.id, amount, direction: "out",
+    source: "bill", status: "confirmed", txn_date: date,
+    counterparty: bill.vendor, description: `${advance ? "Advance" : "Part payment"} to ${bill.vendor || "bill"}`,
+    category: bill.category, note: advance ? "Advance paid" : "Part payment",
+  });
+  if (error) return { error: error.message, left: Math.max(0, total - already) };
+  await adjustCash(bill.business_id, cashDelta("paid", amount));
+  const left = Math.max(0, Math.round((total - already - amount) * 100) / 100);
+  await supabase.from("bills").update({ status: left <= 0 ? "paid" : "unpaid" }).eq("id", bill.id).eq("business_id", bill.business_id);
+  return { error: null, left };
 }
 
 /** Undo "paid": the bill is unpaid again, the payment is cancelled and the cash comes back. */

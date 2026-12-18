@@ -52,8 +52,3 @@ export async function askAgent(question: string, getToken: () => Promise<string 
   }
 }
 
-/** The question behind "Explain my month": plain words, only the customer's own records. */
-export const EXPLAIN_MONTH_QUESTION =
-  "Explain my money this month so far in 4 or 5 short bullet points: total money in (sales) and money out (expenses), " +
-  "profit compared with last month, the biggest expense categories or vendors, any bills due soon, and one practical suggestion. " +
-  "Use only my records and say Rs amounts.";

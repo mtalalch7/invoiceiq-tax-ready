@@ -2,7 +2,7 @@
  * Smart money helpers for Home: a 30-day cash forecast, "InvoiceIQ noticed" alerts and a business health score.
  * All pure, computed from the customer's own bills and transactions (nothing invented, nothing sent anywhere).
  */
-import { addDays, isoDate, monthKey, monthSummary, parseDate, prevMonthKey, spendByCategory, type HomeBill, type HomeTxn } from "@/lib/insights";
+import { addDays, isoDate, monthKey, monthSummary, owedBills, parseDate, prevMonthKey, spendByCategory, type HomeBill, type HomeTxn } from "@/lib/insights";
 import { recurringBills, vendorKey } from "@/lib/recurring";
 
 const confirmedIn = (t: HomeTxn) => t.status === "confirmed" && t.direction === "in";
@@ -43,7 +43,7 @@ export function cashForecast(balance: number | null, bills: HomeBill[], txns: Ho
   const outs = new Map<string, { label: string; amount: number }[]>();
   const add = (date: string, label: string, amount: number) => outs.set(date, [...(outs.get(date) ?? []), { label, amount }]);
   const unpaidVendors = new Set<string>();
-  for (const b of bills) {
+  for (const b of owedBills(bills, txns)) {
     if (b.status !== "unpaid" || !b.due_date || !(Number(b.total) > 0) || b.due_date > end) continue;
     add(b.due_date < todayIso ? todayIso : b.due_date, b.vendor ?? "Bill", Number(b.total));
     if (b.vendor) unpaidVendors.add(vendorKey(b.vendor));
@@ -90,7 +90,7 @@ export function notices(bills: HomeBill[], txns: HomeTxn[], today: Date, forecas
       detail: `With the bills due and your usual spending, your cash drops to ${pk(forecast.lowest.balance)}. Collect payments or move a bill date.` });
   }
 
-  const overdue = bills.filter((b) => b.status === "unpaid" && b.due_date && b.due_date < todayIso);
+  const overdue = owedBills(bills, txns).filter((b) => b.status === "unpaid" && b.due_date && b.due_date < todayIso);
   if (overdue.length) {
     const total = overdue.reduce((s, b) => s + Number(b.total ?? 0), 0);
     out.push({ id: "overdue", tone: "warn", title: `${overdue.length} ${overdue.length === 1 ? "bill is" : "bills are"} overdue`,
@@ -202,4 +202,42 @@ export function businessHealth(bills: HomeBill[], txns: HomeTxn[], today: Date, 
     band: score >= 80 ? "Excellent" : score >= 60 ? "Good" : score >= 40 ? "Needs attention" : "At risk",
     tip: weakest.score < weakest.max ? weakest.tip : null,
   };
+}
+
+export type MonthFacts = { lines: string[]; question: string };
+
+/** "Explain my month": the figures worked out here from the user's own records, as short lines to show at once,
+ * plus a question for the AI that hands it those figures (the AI's own tools only see bills, cash and goals). */
+export function monthFacts(bills: HomeBill[], txns: HomeTxn[], today: Date, forecast: Forecast | null): MonthFacts {
+  const todayIso = isoDate(today);
+  const month = todayIso.slice(0, 7);
+  const prev = prevMonthKey(month);
+  const m = monthSummary(txns, bills, month);
+  const p = monthSummary(txns, bills, prev);
+  const name = (k: string) => parseDate(`${k}-01`).toLocaleDateString("en-GB", { month: "long" });
+  const lines: string[] = [];
+
+  lines.push(`Money in (sales) so far in ${name(month)}: ${pk(m.sales)}. Money out (expenses): ${pk(m.expenses)}.`);
+  const result = m.profit >= 0 ? `a profit of ${pk(m.profit)}` : `a loss of ${pk(-m.profit)}`;
+  const before = p.sales || p.expenses ? ` In ${name(prev)} you had ${p.profit >= 0 ? `a profit of ${pk(p.profit)}` : `a loss of ${pk(-p.profit)}`}.` : "";
+  lines.push(`That is ${result} this month.${before}`);
+
+  const cats = spendByCategory(txns, bills, month).slice(0, 2);
+  if (cats.length) lines.push(`Most money went on ${cats.map((c) => `${c.category} (${pk(c.total)})`).join(" and ")}.`);
+
+  const soon = isoDate(addDays(today, 14));
+  const due = owedBills(bills, txns).filter((b) => b.status === "unpaid" && b.due_date && b.due_date <= soon && Number(b.total) > 0);
+  if (due.length) {
+    const total = due.reduce((s, b) => s + Number(b.total), 0);
+    const late = due.filter((b) => b.due_date! < todayIso).length;
+    const part = due.filter((b) => b.paid).length;
+    lines.push(`${due.length} unpaid ${due.length === 1 ? "bill" : "bills"} due in the next 2 weeks (${pk(total)} still to pay)${late ? `, ${late} already overdue` : ""}${part ? `. ${part === 1 ? "One is" : `${part} are`} already part paid` : ""}.`);
+  } else lines.push("No unpaid bills are due in the next 2 weeks.");
+
+  if (forecast?.shortOn) lines.push(`At this pace your cash could run out on ${nice(forecast.shortOn)}.`);
+
+  const question =
+    "Here is a summary of my spending and income this month: " + lines.join(" ") +
+    " Using these figures and my unpaid bills, give me one practical suggestion for my cash and spending this month.";
+  return { lines, question: question.slice(0, 990) };
 }

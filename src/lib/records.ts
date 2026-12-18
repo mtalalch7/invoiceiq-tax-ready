@@ -7,7 +7,7 @@ export type RecordTxn = {
   id: string; business_id: string; bank_name: string | null; account_last4: string | null;
   txn_date: string; description: string | null; counterparty: string | null; direction: string;
   amount: number; category: string | null; tax_category: string | null; tax_deducted: number;
-  source: string; note: string | null; status: string;
+  source: string; note: string | null; status: string; bill_id?: string | null;
 };
 
 export const EXPORT_ROLES = ["owner", "accountant"] as const;
