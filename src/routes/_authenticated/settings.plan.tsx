@@ -114,9 +114,21 @@ function PlanCards({ workspace }: { workspace: Workspace }) {
         })}
       </div>
       {business.account_type === "personal" && !offered.some((p) => isSeasonPass(p.id)) && (
-        <p className="mt-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Tax season pass, Rs 1,500 once (June to September):</span> coming soon for students and freelancers who only need InvoiceIQ at tax time.
-        </p>
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-dashed border-primary bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold uppercase tracking-wide text-primary">Only need it at tax time?</p>
+            <h2 className="mt-1 text-lg font-semibold">Tax season pass: Rs 1,500 once</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Everything in Student from June to September, paid once instead of every month. In test mode the pass switches you to Student, with no charge.</p>
+          </div>
+          {business.plan === "student" ? (
+            <p className="shrink-0 rounded-md border border-primary px-4 py-2 text-center text-sm font-medium text-primary">You have Student</p>
+          ) : (
+            <button onClick={() => change.mutate("student")} disabled={change.isPending}
+              className="shrink-0 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+              {change.isPending && change.variables === "student" ? "Switching…" : "Get the pass"}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
