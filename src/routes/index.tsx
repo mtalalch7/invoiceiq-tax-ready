@@ -46,8 +46,8 @@ function Index() {
       </div></header>
 
       <section className="relative mx-auto grid max-w-6xl gap-12 px-5 pb-20 pt-10 md:grid-cols-2 md:items-center md:pt-16">
-        <div aria-hidden className="pointer-events-none absolute -left-24 top-0 -z-10 h-72 w-72 rounded-full bg-emerald-400/25 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -right-10 top-24 -z-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -left-24 top-0 -z-10 h-72 w-72 rounded-full bg-emerald-400/25 blur-3xl float-a" />
+        <div aria-hidden className="pointer-events-none absolute -right-10 top-24 -z-10 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl float-b" />
         <div className="rise-in">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3 py-1 text-xs font-semibold text-primary">✨ AI bookkeeping for Pakistani small businesses</p>
           <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">

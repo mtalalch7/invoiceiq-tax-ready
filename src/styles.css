@@ -219,3 +219,60 @@ a.bg-primary:hover, button.bg-primary:not(:disabled):hover { filter: brightness(
 .rise-in { animation: rise-in .45s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .rise-in, a.rounded-2xl.bg-card:hover, a.bg-primary:hover { animation: none; transform: none; } }
 @media print { body { background-image: none; } .bg-card { backdrop-filter: none; box-shadow: none !important; } }
+
+/* ---------- Motion: page entrances, lively buttons, floating colour ---------- */
+@keyframes page-in { from { opacity: 0; transform: translateY(12px) scale(.995); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes stagger-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(220%) skewX(-20deg); } }
+@keyframes float-a { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(40px,30px) scale(1.12); } }
+@keyframes float-b { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-50px,20px) scale(1.08); } }
+@keyframes route-bar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes gradient-pan { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+
+/* Every page slides and fades in; its cards follow one after another. */
+main:not([data-sidebar]) { animation: page-in .45s cubic-bezier(.2,.8,.2,1) both; }
+main > *, main .grid > * { animation: stagger-in .5s cubic-bezier(.2,.8,.2,1) both; }
+main > *:nth-child(2), main .grid > *:nth-child(2) { animation-delay: .06s; }
+main > *:nth-child(3), main .grid > *:nth-child(3) { animation-delay: .12s; }
+main > *:nth-child(4), main .grid > *:nth-child(4) { animation-delay: .18s; }
+main > *:nth-child(5), main .grid > *:nth-child(5) { animation-delay: .24s; }
+main > *:nth-child(n+6), main .grid > *:nth-child(n+6) { animation-delay: .3s; }
+
+/* Buttons respond to hover and press. */
+button, a[class*="rounded"], label[class*="rounded"] { transition: transform .15s ease, box-shadow .2s ease, background-color .2s ease, color .2s ease, border-color .2s ease, filter .15s ease; }
+button:not(:disabled):active, a[class*="rounded"]:active, label[class*="rounded"]:active { transform: scale(.96); }
+button.border:not(:disabled):hover, a.border:not(.bg-card):hover { border-color: color-mix(in oklab, var(--brand-1) 55%, var(--border)); box-shadow: 0 6px 18px -10px color-mix(in oklab, var(--brand-1) 60%, transparent); }
+/* A light sweeps across the main buttons on hover. */
+a.bg-primary, button.bg-primary, label.bg-primary { position: relative; overflow: hidden; background-size: 200% 200%; }
+a.bg-primary::after, button.bg-primary::after, label.bg-primary::after {
+  content: ""; position: absolute; inset: 0; width: 40%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent);
+  transform: translateX(-120%) skewX(-20deg);
+}
+a.bg-primary:hover::after, button.bg-primary:not(:disabled):hover::after, label.bg-primary:hover::after { animation: shine .7s ease; }
+a.bg-primary:hover, button.bg-primary:not(:disabled):hover { box-shadow: 0 12px 30px -10px color-mix(in oklab, var(--brand-1) 70%, transparent); }
+/* The header menu: icons nudge, the current page glows. */
+.glass-header nav a svg, .glass-header nav button svg { transition: transform .2s ease; }
+.glass-header nav a:hover svg, .glass-header nav button:hover svg { transform: translateY(-1px) rotate(-6deg) scale(1.1); }
+.glass-header nav a.ring-1 { box-shadow: 0 0 0 1px color-mix(in oklab, var(--brand-1) 30%, transparent), 0 6px 18px -8px color-mix(in oklab, var(--brand-1) 70%, transparent); }
+/* Cards lift on hover. */
+.rounded-2xl.bg-card:hover { box-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 18px 40px -20px rgb(16 24 40 / 0.35); }
+/* Menus, dialogs and the Jump to box pop in. */
+[role="menu"], [role="listbox"] { animation: pop-in .18s ease-out both; }
+[role="dialog"] { animation: fade-in .2s ease-out both; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* Gradient text and the accent strips slowly shift colour. */
+.text-gradient, .accent-top::before { background-size: 200% 200%; animation: gradient-pan 8s ease-in-out infinite; }
+/* Landing page colour blobs drift. */
+.float-a { animation: float-a 14s ease-in-out infinite; }
+.float-b { animation: float-b 18s ease-in-out infinite; }
+/* Thin gradient bar at the top while a page loads. */
+.route-bar { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 100; overflow: hidden; pointer-events: none; }
+.route-bar::before { content: ""; position: absolute; inset: 0; width: 40%; background: var(--brand-gradient); animation: route-bar 1s ease-in-out infinite; box-shadow: var(--glow); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  button:active, a:active, label:active { transform: none !important; }
+}
+@media print { main, main > *, main .grid > * { animation: none !important; } }

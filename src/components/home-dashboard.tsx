@@ -1,3 +1,4 @@
+import { useCountUp } from "@/hooks/use-count-up";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -161,13 +162,14 @@ function BigNumber({ label, hint, value, before, prevLabel, tone = "", upIsBad =
   to: "/records" | "/insights"; tab?: "sales" | "expenses";
 }) {
   const change = pctChange(value, before);
+  const counted = useCountUp(Math.abs(value));
   const good = change == null || change === 0 ? null : upIsBad ? change < 0 : change > 0;
   return (
     <Link to={to} search={to === "/records" && tab ? { tab } : {}}
       className={`${card} accent-top rise-in block hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`}
       style={strip ? ({ "--accent-strip": strip } as React.CSSProperties) : undefined}>
       <p className="text-sm font-medium text-muted-foreground">{label}</p>
-      <p className={`mt-1 text-3xl font-bold tracking-tight sm:text-4xl ${tone}`}>{formatPkr(Math.abs(value))}</p>
+      <p className={`mt-1 text-3xl font-bold tracking-tight sm:text-4xl ${tone}`}>{formatPkr(counted)}</p>
       <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       <p className={`mt-3 inline-flex items-center gap-1 text-xs font-medium ${good == null ? "text-muted-foreground" : good ? "text-primary" : "text-review"}`}>
         {change == null ? (before === 0 ? `Nothing in ${prevLabel} to compare` : "") : (

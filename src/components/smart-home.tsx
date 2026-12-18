@@ -1,3 +1,4 @@
+import { useCountUp } from "@/hooks/use-count-up";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Info, LoaderCircle, PartyPopper, Sparkles, TrendingUp } from "lucide-react";
@@ -16,7 +17,8 @@ export function SmartHome({ bills, txns, balance, reviewCount }: { bills: HomeBi
   const list = useMemo(() => notices(bills, txns, today, forecast), [bills, txns, today, forecast]);
   const health = useMemo(() => businessHealth(bills, txns, today, forecast, reviewCount), [bills, txns, today, forecast, reviewCount]);
   const color = health.score >= 80 ? "var(--color-primary)" : health.score >= 60 ? "var(--color-primary)" : health.score >= 40 ? "var(--color-review)" : "var(--color-destructive)";
-  const deg = Math.round((health.score / 100) * 360);
+  const score = useCountUp(health.score, 1100);
+  const deg = Math.round((score / 100) * 360);
 
   return (
     <>
@@ -27,7 +29,7 @@ export function SmartHome({ bills, txns, balance, reviewCount }: { bills: HomeBi
             <div className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(${color} ${deg}deg, var(--color-muted) 0deg)` }}
               role="img" aria-label={`Health score ${health.score} out of 100`}>
               <div className="grid h-[76px] w-[76px] place-items-center rounded-full bg-card">
-                <span className="text-2xl font-bold">{health.score}</span>
+                <span className="text-2xl font-bold">{score}</span>
               </div>
             </div>
             <div>

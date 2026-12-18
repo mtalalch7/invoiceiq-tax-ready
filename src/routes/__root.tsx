@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -130,6 +131,12 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** A thin moving gradient bar at the top of the screen while the next page loads. */
+function RouteProgress() {
+  const pending = useRouterState({ select: (s) => s.status === "pending" });
+  return pending ? <div className="route-bar" role="progressbar" aria-label="Loading page" /> : null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
@@ -146,6 +153,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <RouteProgress />
       <Outlet />
       <Toaster position="top-center" richColors closeButton theme={resolved} />
     </QueryClientProvider>
