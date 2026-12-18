@@ -101,7 +101,19 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     steps.push(
       {
         path: "/upload", nav: "Upload", target: "quick-upload", title: "Upload straight to InvoiceIQ",
-        body: "Add many photos or PDFs, or take photos one after another, then tap Read. We sort each one: paid, to pay, money in, or split if an advance was paid.",
+        body: "Tap \"Photos or files\" to pick many photos or PDFs at once, or \"Take photos\" to snap bill after bill with the camera. They wait in a tray until you tap Read.",
+      },
+      {
+        path: "/upload", nav: "Upload", target: "quick-upload", title: "How the AI reads them",
+        body: "Everything uploads first, so you can keep using the app. Then the AI reads each one in the background: shop, date, items, total and tax. It decides what it is: a bill you paid, a bill still to pay, or money a client paid you.",
+      },
+      {
+        path: "/upload", nav: "Upload", target: "quick-upload", title: "Advances are split for you",
+        body: "If a bill shows an advance paid and an amount still due, we split it: the paid part goes to Expenses and the rest waits in To pay. You'll get a note with a Review button to check it.",
+      },
+      {
+        path: "/upload", nav: "Upload", target: "quick-upload", title: "Clear ones go straight in",
+        body: "Bills the AI is sure about go straight to your records. Blurry or unclear ones go to Review, with a note saying why. Every photo and PDF is also kept in Your uploads.",
       },
       {
         path: "/upload", nav: "Upload", target: "kinds", title: "Or choose the section yourself",
