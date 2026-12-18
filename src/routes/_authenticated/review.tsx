@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { categorySuggestions } from "@/lib/onboarding";
 import { isSampleBill, reviewStatus, SAMPLE_BILL_BLOCKED } from "@/lib/uploads";
 import { billBulkApprovable, txnBulkApprovable } from "@/lib/bulk-approve";
-import { applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, reviewReasons, type DocKind } from "@/lib/money-flow";
+import { recalledAdvance, rememberAdvance, splitAdvance, applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, recalledKind, reviewReasons, type DocKind } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/review")({
   head: () => ({
@@ -147,9 +147,14 @@ function ApproveConfident({ bills, transactions }: { bills: Bill[]; transactions
         .eq("id", bill.id).eq("business_id", bill.business_id).eq("status", "needs_review");
       if (error) { failed++; continue; }
       const kind = recalledKind(bill.file_path) ?? DEFAULT_DOC_KIND;
+      const flow = { id: bill.id, business_id: bill.business_id, vendor: bill.vendor, total: bill.total, bill_date: bill.bill_date, category: bill.category };
       if (kind !== "to_pay") {
-        const problem = await applyDocKind(kind, { id: bill.id, business_id: bill.business_id, vendor: bill.vendor, total: bill.total, bill_date: bill.bill_date, category: bill.category });
+        const problem = await applyDocKind(kind, flow);
         if (problem) { failed++; continue; }
+      } else {
+        // A bill that showed an advance when it was read: split it now that it's approved.
+        const advance = recalledAdvance(bill.file_path);
+        if (advance && !(await splitAdvance(flow, advance)).error && bill.file_path) rememberAdvance(bill.file_path, null);
       }
       done++;
     }
@@ -251,12 +256,23 @@ function BillReview({ bill }: { bill: Bill }) {
       .eq("id", bill.id).eq("business_id", bill.business_id);
     setBusy(null);
     if (updateError) { setError(updateError.message); return; }
+    const flow = { id: bill.id, business_id: bill.business_id, vendor: payload.vendor, total: payload.total, bill_date: payload.bill_date, category: payload.category };
+    let splitNote = "";
     if (status === "unpaid" && kind !== "to_pay") {
-      const problem = await applyDocKind(kind, { id: bill.id, business_id: bill.business_id, vendor: payload.vendor, total: payload.total, bill_date: payload.bill_date, category: payload.category });
+      const problem = await applyDocKind(kind, flow);
       if (problem) { setError(problem); return; }
+    } else if (status === "unpaid") {
+      const advance = recalledAdvance(bill.file_path);
+      if (advance) {
+        const r = await splitAdvance(flow, advance);
+        if (!r.error) {
+          if (bill.file_path) rememberAdvance(bill.file_path, null);
+          splitNote = ` and split: Rs ${advance.toLocaleString("en-PK")} already paid, Rs ${r.left.toLocaleString("en-PK")} still to pay`;
+        }
+      }
     }
     if (status) {
-      toast.success(status === "rejected" ? "Bill rejected" : kind === "received" ? "Saved as money received" : kind === "paid" ? "Saved as paid" : "Bill confirmed");
+      toast.success(status === "rejected" ? "Bill rejected" : kind === "received" ? "Saved as money received" : kind === "paid" ? "Saved as paid" : `Bill confirmed${splitNote}`);
       await queryClient.invalidateQueries({ queryKey: ["review-items"] });
     } else setNotice("Changes saved.");
   }

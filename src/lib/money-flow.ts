@@ -241,3 +241,91 @@ export function reviewReasons(
   if (!out.length) out.push("Our AI wasn't fully sure it read this correctly. Please compare it with the photo.");
   return out;
 }
+
+/* ---------- Auto-sorting: the AI decides what each upload is ---------- */
+
+export type AiHints = { doc_type: "paid_receipt" | "bill_to_pay" | "money_received" | null; amount_paid: number | null; balance_due: number | null };
+
+const posNum = (v: unknown): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[^0-9.-]/g, "")) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
+
+/** What the bill reader said about the document type and any advance, from its reply. Missing parts are null. */
+export function readAiHints(payload: unknown): AiHints {
+  const p = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
+  const t = p["doc_type"];
+  return {
+    doc_type: t === "paid_receipt" || t === "bill_to_pay" || t === "money_received" ? t : null,
+    amount_paid: posNum(p["amount_paid"]),
+    balance_due: posNum(p["balance_due"]),
+  };
+}
+
+export type AutoDecision = {
+  kind: DocKind;
+  /** Advance already paid on a bill that still has a balance: record it as a part payment. */
+  advance: number | null;
+  /** When the reader gave the balance as the total, the bill's real total (advance + balance). */
+  fixTotal: number | null;
+  /** Plain words for the user: why we sorted it this way. */
+  reason: string;
+};
+
+const rs = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
+
+/**
+ * Decide what an upload is. With `chosen` (the user picked a section) we keep their choice and only work out
+ * an advance on a bill to pay. Without it, the AI's reading decides, and the due date settles it if the AI said nothing.
+ */
+export function decideKind(hints: AiHints, bill: { total: number | null; due_date: string | null }, todayIso: string, chosen?: DocKind): AutoDecision {
+  let total = posNum(bill.total);
+  let fixTotal: number | null = null;
+  const paid = hints.amount_paid;
+  const balance = hints.balance_due;
+  if (paid && balance && total && Math.abs(total - balance) < 1) {
+    // The reader put the balance in "total": the bill was really advance + balance.
+    total = Math.round((paid + balance) * 100) / 100;
+    fixTotal = total;
+  }
+  const hasSplit = paid != null && total != null && paid < total - 0.5 && (balance == null || balance > 0);
+  const fullyPaid = paid != null && total != null && paid >= total - 0.5;
+
+  if (chosen) {
+    const advance = chosen === "to_pay" && hasSplit ? paid : null;
+    return { kind: chosen, advance, fixTotal: advance ? fixTotal : null, reason: "" };
+  }
+  if (hints.doc_type === "money_received") return { kind: "received", advance: null, fixTotal: null, reason: "It looks like money paid to you." };
+  if (hasSplit) {
+    const left = Math.round((total! - paid!) * 100) / 100;
+    return { kind: "to_pay", advance: paid, fixTotal, reason: `It shows ${rs(paid!)} already paid and ${rs(left)} still to pay.` };
+  }
+  if (fullyPaid || hints.doc_type === "paid_receipt") return { kind: "paid", advance: null, fixTotal: null, reason: "It looks like a receipt you've already paid." };
+  if (hints.doc_type === "bill_to_pay") return { kind: "to_pay", advance: null, fixTotal: null, reason: "It looks like a bill you still need to pay." };
+  if (bill.due_date && bill.due_date >= todayIso) return { kind: "to_pay", advance: null, fixTotal: null, reason: "It has a due date that hasn't passed yet." };
+  return { kind: "paid", advance: null, fixTotal: null, reason: "It has no due date coming up, so we saved it as paid." };
+}
+
+const ADVANCE_STORE = "invoiceiq-advances";
+
+/** Remember an advance read from a bill that went to Review, so approving it can split the bill too. */
+export function rememberAdvance(filePath: string, advance: number | null) {
+  try {
+    const all = JSON.parse(localStorage.getItem(ADVANCE_STORE) || "{}") as Record<string, number>;
+    if (advance) all[filePath] = advance; else delete all[filePath];
+    localStorage.setItem(ADVANCE_STORE, JSON.stringify(all));
+  } catch { /* storage unavailable */ }
+}
+
+export function recalledAdvance(filePath: string | null | undefined): number | null {
+  if (!filePath) return null;
+  try {
+    const all = JSON.parse(localStorage.getItem(ADVANCE_STORE) || "{}") as Record<string, number>;
+    return posNum(all[filePath]);
+  } catch { return null; }
+}
+
+/** Split a bill to pay into the advance already paid and the rest still owed. Returns what's left, or an error. */
+export async function splitAdvance(bill: FlowBill, advance: number): Promise<{ error: string | null; left: number }> {
+  return recordPartPayment(bill, advance, bill.bill_date || today(), true);
+}

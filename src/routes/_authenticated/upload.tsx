@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Upload as UploadIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Scissors, Sparkles, Upload as UploadIcon, Zap } from "lucide-react";
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
@@ -20,7 +20,7 @@ import {
   billSummary,
   type ReadBill,
 } from "@/lib/uploads";
-import { recordPartPayment, applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, reviewReasons, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
+import { decideKind, readAiHints, recalledAdvance, rememberAdvance, splitAdvance, recordPartPayment, applyDocKind, DEFAULT_DOC_KIND, DOC_KINDS, kindWarning, localToday, nameNeedsCheck, rememberKind, reviewReasons, type DocKind, type FlowBill, type KindWarning } from "@/lib/money-flow";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/_authenticated/upload")({
 
 const WEBHOOK_URL = "/api/extract-bill";
 
-type UploadStatus = "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit" | "confirm" | "cancelled";
+type UploadStatus = "queued" | "uploading" | "reading" | "saved" | "needs_review" | "failed" | "limit" | "confirm" | "cancelled";
 type UploadItem = {
   id: string;
   name: string;
@@ -54,7 +54,17 @@ type UploadItem = {
   kind: DocKind;
   /** Set when what we read doesn't fit the chosen section; the user decides. */
   warning?: KindWarning | null;
+  /** "Upload straight to InvoiceIQ": the AI decided the section. */
+  auto?: boolean;
+  /** Why the AI sorted it this way, in plain words. */
+  reason?: string | null;
+  /** A bill with an advance, split into what was paid and what is still owed. */
+  split?: { paid: number; left: number } | null;
 };
+
+/** How many files are read at the same time; the rest wait their turn. */
+const PARALLEL_READS = 3;
+const rs = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 type SavedBill = ReadBill & FlowBill & { status: string; duplicate_of: string | null; confidence: number | null };
 
@@ -80,6 +90,19 @@ function UploadPage() {
   const contextQuery = useQuery({ queryKey: ["upload-context"], queryFn: getUploadContext });
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const quickFiles = useRef<HTMLInputElement>(null);
+  const quickCamera = useRef<HTMLInputElement>(null);
+  const navigate = useNavigate();
+  // Files wait in line so a pile of 30 photos doesn't hit the reader all at once.
+  const queue = useRef<(() => Promise<void>)[]>([]);
+  const running = useRef(0);
+  function pump() {
+    while (running.current < PARALLEL_READS && queue.current.length) {
+      const job = queue.current.shift()!;
+      running.current += 1;
+      void job().finally(() => { running.current -= 1; pump(); });
+    }
+  }
   const [items, setItems] = useState<UploadItem[]>([]);
   const [dragging, setDragging] = useState(false);
   const [kind, setKind] = useState<DocKind>(DEFAULT_DOC_KIND);
@@ -95,7 +118,7 @@ function UploadPage() {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
   }
 
-  async function extractBill(id: string, filePath: string, docKind: DocKind, pdf?: File) {
+  async function extractBill(id: string, filePath: string, docKind: DocKind, pdf?: File, auto = false) {
     updateItem(id, { status: "reading", message: null, retry: true });
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), EXTRACTION_TIMEOUT_MS);
@@ -126,7 +149,7 @@ function UploadPage() {
             await supabase.storage.from("bills").remove([filePath]);
             updateItem(id, { filePath: imagePath });
             window.clearTimeout(timeout);
-            await extractBill(id, imagePath, docKind);
+            await extractBill(id, imagePath, docKind, undefined, auto);
             return;
           } catch {
             updateItem(id, readErrorFor(response.status, payload));
@@ -146,6 +169,23 @@ function UploadPage() {
         return;
       }
       const bill = await loadReadBill(filePath);
+      // The AI says what the document is and whether it shows an advance with a balance still due.
+      const decision = bill ? decideKind(readAiHints(payload), bill, localToday(), auto ? undefined : docKind) : null;
+      if (auto && decision && bill?.vendor?.trim() && nameNeedsCheck(bill.vendor, contextQuery.data?.name)) {
+        // The user's own shop is at the top: it's a receipt they gave a client, so money came in.
+        decision.kind = "received"; decision.advance = null; decision.reason = "Your own shop issued it, so it's money you received.";
+      }
+      if (auto && decision) {
+        docKind = decision.kind;
+        updateItem(id, { kind: docKind, reason: decision.reason });
+      }
+      if (bill && decision?.fixTotal) {
+        // The reader gave the balance as the total: the bill is really advance + balance.
+        await supabase.from("bills").update({ total: decision.fixTotal }).eq("id", bill.id).eq("business_id", bill.business_id);
+        bill.total = decision.fixTotal;
+      }
+      const advance = docKind === "to_pay" ? decision?.advance ?? null : null;
+      rememberAdvance(filePath, advance);
       if (outcome === "saved" && bill && nameNeedsCheck(bill.vendor, contextQuery.data?.name)) {
         // We couldn't tell who the other side is (or read the user's own shop name): don't guess, ask in Review.
         await supabase.from("bills").update({ status: "needs_review" }).eq("id", bill.id).eq("business_id", bill.business_id);
@@ -157,7 +197,8 @@ function UploadPage() {
         toast("Please check the name in Review");
         return;
       }
-      const warning = bill ? kindWarning(docKind, bill, localToday()) : null;
+      // When InvoiceIQ sorted it, don't ask "right section?": it chose the section from what it read.
+      const warning = bill && !auto ? kindWarning(docKind, bill, localToday()) : null;
       if (outcome === "saved" && bill && warning) {
         // Looks like the wrong section: ask first. Until answered it's parked (not in records, no reminders).
         await supabase.from("bills").update({ status: "needs_review" }).eq("id", bill.id).eq("business_id", bill.business_id);
@@ -174,8 +215,18 @@ function UploadPage() {
       const why = outcome === "needs_review" && bill
         ? reviewReasons(bill, { ownName: contextQuery.data?.name, kind: docKind, todayIso: localToday() }).join(" ")
         : null;
-      updateItem(id, { status: outcome, message: why, bill });
-      if (outcome === "saved") toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
+      let split: UploadItem["split"] = null;
+      if (outcome === "saved" && bill && docKind === "to_pay" && advance) {
+        const r = await splitAdvance(bill, advance);
+        if (!r.error) { split = { paid: advance, left: r.left }; rememberAdvance(filePath, null); }
+      }
+      updateItem(id, { status: outcome, message: why, bill, split, kind: docKind });
+      if (split) {
+        toast.success(`Bill split: ${rs(split.paid)} already paid, ${rs(split.left)} still to pay`, {
+          description: bill?.vendor ?? undefined,
+          action: { label: "Review", onClick: () => void navigate({ to: "/records", search: { tab: "expenses", vendor: bill?.vendor ?? undefined } }) },
+        });
+      } else if (outcome === "saved") toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
       else toast("Read — please check it in Review");
     } catch {
       updateItem(id, { status: "failed", message: FILE_READ_ERROR, retry: true });
@@ -184,7 +235,7 @@ function UploadPage() {
     }
   }
 
-  async function uploadFile(id: string, file: File, docKind: DocKind, sample = false) {
+  async function uploadFile(id: string, file: File, docKind: DocKind, sample = false, auto = false) {
     if (!businessId) return;
     const extension = billExtension(file.name);
     if (!extension) return;
@@ -198,7 +249,7 @@ function UploadPage() {
       updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}`, retry: false });
       return;
     }
-    await extractBill(id, filePath, docKind, extension === "pdf" && !sample ? file : undefined);
+    await extractBill(id, filePath, docKind, extension === "pdf" && !sample ? file : undefined, auto);
   }
 
   async function settleKind(item: UploadItem, docKind: DocKind) {
@@ -209,6 +260,11 @@ function UploadPage() {
     if (e) { toast.error(`We couldn't save it: ${e.message}`); return; }
     const problem = await applyDocKind(docKind, bill);
     if (problem) { toast.error(`We couldn't update it: ${problem}`); return; }
+    const advance = docKind === "to_pay" ? recalledAdvance(item.filePath) : null;
+    if (advance) {
+      const r = await splitAdvance(bill, advance);
+      if (!r.error) { rememberAdvance(item.filePath!, null); updateItem(item.id, { split: { paid: advance, left: r.left } }); }
+    }
     updateItem(item.id, { status: "saved", kind: docKind, warning: null });
     toast.success(docKind === "received" ? "Money received saved" : docKind === "paid" ? "Paid receipt saved" : "Bill saved to your records");
   }
@@ -221,7 +277,7 @@ function UploadPage() {
     toast("Upload cancelled");
   }
 
-  function acceptFiles(files: File[], sample = false) {
+  function acceptFiles(files: File[], sample = false, auto = false) {
     if (!businessId) return;
     const accepted: { item: UploadItem; file: File }[] = [];
     const rejected: UploadItem[] = [];
@@ -232,14 +288,16 @@ function UploadPage() {
         rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError, retry: false, kind });
       } else {
         accepted.push({
-          item: { id, name: file.name, filePath: null, status: "uploading", message: null, retry: true, kind: sample ? "to_pay" : kind },
+          item: { id, name: file.name, filePath: null, status: "queued", message: null, retry: true, kind: sample ? "to_pay" : auto ? DEFAULT_DOC_KIND : kind, auto: auto && !sample },
           file,
         });
       }
     }
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
-    for (const { item, file } of accepted) void uploadFile(item.id, file, item.kind, sample);
+    for (const { item, file } of accepted) queue.current.push(() => uploadFile(item.id, file, item.kind, sample, item.auto ?? false));
+    pump();
+    if (auto && accepted.length > 1) toast(`${accepted.length} files added. InvoiceIQ is reading and sorting them.`);
   }
 
   async function trySample() {
@@ -274,7 +332,37 @@ function UploadPage() {
           </div>
         ) : (
           <>
-            <fieldset className="mt-8" data-tour="kinds">
+            <section className="accent-top mt-8 rounded-2xl border border-primary/30 bg-card p-5 sm:p-6" data-tour="quick-upload" aria-labelledby="quick-title">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: "var(--brand-gradient)" }}><Sparkles className="h-5 w-5" aria-hidden /></span>
+                <div>
+                  <h2 id="quick-title" className="text-lg font-semibold">Upload straight to InvoiceIQ</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Add as many photos and PDFs as you like. InvoiceIQ reads each one and sorts it for you: paid receipts, bills to pay,
+                    money from clients, and bills with an advance split into <span className="font-medium text-foreground">paid</span> and <span className="font-medium text-foreground">still to pay</span>.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                <button type="button" onClick={() => quickFiles.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
+                  <Zap className="h-4 w-4" aria-hidden /> Upload many at once
+                </button>
+                <button type="button" onClick={() => quickCamera.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
+                  <Camera className="h-4 w-4" aria-hidden /> {items.some((i) => i.auto) ? "Snap the next bill" : "Snap bills one after another"}
+                </button>
+              </div>
+              <input ref={quickFiles} type="file" multiple accept={BILL_FILE_ACCEPT} className="hidden" aria-label="Upload many bills at once"
+                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? []), false, true); event.target.value = ""; }} />
+              <input ref={quickCamera} type="file" accept="image/jpeg,image/png" capture="environment" className="hidden" aria-label="Take a photo of a bill"
+                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? []), false, true); event.target.value = ""; }} />
+              <QuickSummary items={items.filter((i) => i.auto)} />
+            </section>
+
+            <div className="mt-8 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="h-px flex-1 bg-border" /> or choose the section yourself <span className="h-px flex-1 bg-border" />
+            </div>
+
+            <fieldset className="mt-5" data-tour="kinds">
               <legend className="text-sm font-semibold">What are you uploading?</legend>
               <div className="mt-2 grid gap-2 sm:grid-cols-3" role="radiogroup">
                 {DOC_KINDS.map((k) => (
@@ -353,13 +441,13 @@ function UploadPage() {
                     <UploadRow
                       key={item.id}
                       item={item}
-                      onRetry={() => item.filePath && void extractBill(item.id, item.filePath, item.kind)}
+                      onRetry={() => item.filePath && void extractBill(item.id, item.filePath, item.kind, undefined, item.auto ?? false)}
                       onSettle={(k) => void settleKind(item, k)}
                       onCancel={() => void cancelUpload(item)}
                     />
                   ))}
                 </ul>
-                {!items.some((i) => i.status === "uploading" || i.status === "reading") && (
+                {!items.some((i) => i.status === "queued" || i.status === "uploading" || i.status === "reading") && (
                   <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                     <button
                       onClick={() => { window.scrollTo({ top: 0, behavior: "smooth" }); fileInput.current?.click(); }}
@@ -387,6 +475,31 @@ async function discardBill(bill: { id: string; business_id: string }) {
   if (error || !data?.length) {
     await supabase.from("bills").update({ status: "rejected" }).eq("id", bill.id).eq("business_id", bill.business_id);
   }
+}
+
+/** Running count for "Upload straight to InvoiceIQ": how InvoiceIQ sorted the pile so far. */
+function QuickSummary({ items }: { items: UploadItem[] }) {
+  if (!items.length) return null;
+  const working = items.filter((i) => i.status === "queued" || i.status === "uploading" || i.status === "reading").length;
+  const saved = items.filter((i) => i.status === "saved");
+  const chips: [string, number, string][] = [
+    ["Paid", saved.filter((i) => i.kind === "paid").length, "bg-accent text-accent-foreground"],
+    ["To pay", saved.filter((i) => i.kind === "to_pay" && !i.split).length, "bg-muted text-foreground"],
+    ["Split (advance paid)", saved.filter((i) => i.split).length, "bg-review-soft text-review"],
+    ["Money in", saved.filter((i) => i.kind === "received").length, "bg-accent text-accent-foreground"],
+    ["Needs a look", items.filter((i) => i.status === "needs_review" || i.status === "confirm").length, "bg-review-soft text-review"],
+    ["Failed", items.filter((i) => i.status === "failed" || i.status === "limit").length, "bg-destructive/10 text-destructive"],
+  ];
+  return (
+    <div className="mt-4 rounded-xl bg-muted/60 p-3" aria-live="polite">
+      <p className="text-sm font-medium">
+        {working ? <><LoaderCircle className="mr-1.5 inline h-4 w-4 animate-spin text-primary" aria-hidden />Reading {working} of {items.length}…</> : <>All {items.length} read and sorted.</>}
+      </p>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {chips.filter(([, n]) => n > 0).map(([label, n, cls]) => <span key={label} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{n} {label}</span>)}
+      </div>
+    </div>
+  );
 }
 
 /** For a bill saved as "still need to pay": record an advance or part payment already made on it. */
@@ -428,10 +541,11 @@ function PartPayInline({ bill }: { bill: FlowBill }) {
 }
 
 function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void; onCancel: () => void }) {
-  const working = item.status === "uploading" || item.status === "reading";
-  const label = item.status === "uploading" ? "Uploading"
+  const working = item.status === "queued" || item.status === "uploading" || item.status === "reading";
+  const sorted = item.auto && item.status === "saved" ? "Sorted by InvoiceIQ: " : "";
+  const label = item.status === "queued" ? "Waiting in line" : item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
-      : item.status === "saved" ? (item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
+      : item.status === "saved" ? (item.auto ? sorted + (item.split ? "split into paid and still to pay" : item.kind === "received" ? "money received" : item.kind === "paid" ? "paid receipt" : "bill to pay") : item.split ? "Saved and split into paid and still to pay" : item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"
           : item.status === "limit" ? "Plan limit reached"
             : item.status === "confirm" ? "Please check: is this in the right section?"
@@ -452,6 +566,15 @@ function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; on
           </p>
           {item.bill && (item.status === "saved" || item.status === "needs_review" || item.status === "confirm") && (
             <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.kind === "to_pay" || item.status === "confirm" ? item.bill : { ...item.bill, due_date: null })}</p>
+          )}
+          {item.auto && item.reason && item.status === "saved" && !item.split && <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>}
+          {item.split && (
+            <div className="mt-2 rounded-lg border border-primary/30 bg-accent/60 p-3 text-sm">
+              <p className="flex items-center gap-1.5 font-semibold"><Scissors className="h-4 w-4 text-primary" aria-hidden /> Bill split automatically</p>
+              <p className="mt-1">{rs(item.split.paid)} already paid (advance) · <span className="font-semibold text-review">{rs(item.split.left)} still to pay</span></p>
+              <p className="mt-1 text-xs text-muted-foreground">We'll remind you before the rest is due. If this isn't right, review it.</p>
+              <Link to="/records" search={{ tab: "expenses", vendor: item.bill?.vendor ?? undefined }} className="mt-2 inline-block rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Review</Link>
+            </div>
           )}
           {item.message && <p className="mt-2 text-sm text-foreground">{item.message}</p>}
           {item.status === "confirm" && item.warning && (
@@ -483,7 +606,7 @@ function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; on
             {item.status === "needs_review" && (
               <Link to="/review" className="rounded-md bg-review-soft px-3 py-1.5 text-sm font-medium text-review">Check it now</Link>
             )}
-            {item.status === "saved" && item.kind === "to_pay" && item.bill && "id" in item.bill && (
+            {item.status === "saved" && item.kind === "to_pay" && !item.split && item.bill && "id" in item.bill && (
               <PartPayInline bill={item.bill as unknown as FlowBill} />
             )}
             {item.status === "saved" && (
