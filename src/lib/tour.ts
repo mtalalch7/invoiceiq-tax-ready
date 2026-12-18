@@ -12,6 +12,16 @@ export type TourStep = {
   target: string | null;
   title: string;
   body: string;
+  /** Names the step, for steps other parts of the app act on (the practice upload). */
+  id?: string;
+  /**
+   * "Your turn": the user taps the highlighted thing instead of Next.
+   * until "path": done when they reach the next step's page; "click": done when they tap it;
+   * "event": done when the page says so (see finishTourAction).
+   */
+  doIt?: { label: string; until: "path" | "click" | "event" };
+  /** An example picture of what this looks like once used, shown in the tour card. */
+  image?: { src: string; alt: string; caption: string };
 };
 
 /** "offer" = ask after onboarding; a number = on that step; "seen" = finished or skipped. */
@@ -50,23 +60,24 @@ export function useTourStep(): number | null {
   return useSyncExternalStore(subscribe, () => tourStep(), () => null);
 }
 
+/** Pages call this when a "Your turn" step with until "event" is done, e.g. the practice read finished. */
+export const TOUR_ACTION_EVENT = "invoiceiq-tour-action";
+export function finishTourAction(id: string) {
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(TOUR_ACTION_EVENT, { detail: id }));
+}
+
 export function tourSteps(accountType: "business" | "personal", role: string | null | undefined): TourStep[] {
   const student = accountType === "personal";
   const owner = role === "owner";
   const filer = role === "tax_filer";
   const plan = student ? "Student" : "Pro";
+  const expenses = student ? "Spending" : "Expenses";
   const steps: TourStep[] = [
     {
       path: "/app", nav: null, target: null, title: "Welcome to InvoiceIQ 👋",
-      body: "Let's take a quick look around. We'll point at each button and tell you what it does. It only takes a minute, and you can end the tour any time.",
+      body: "This is a hands-on tour. When a card says \"Your turn\", tap the glowing button to see what it does. You'll even try a practice upload. End the tour any time.",
     },
   ];
-  if (!filer) {
-    steps.push({
-      path: "/app", nav: null, target: "upload-button", title: "Add a bill or receipt",
-      body: "This is where most days start. Tap here to add a photo of any bill or receipt, and we'll read it for you.",
-    });
-  }
   if (!student) {
     steps.push({
       path: "/app", nav: null, target: "review-card", title: "Things to check",
@@ -76,7 +87,8 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
   if (!filer) {
     steps.push({
       path: "/app", nav: null, target: "whatsapp", title: "Bills by WhatsApp",
-      body: "Connect once, then just send bill photos to InvoiceIQ on WhatsApp. They're saved for you.",
+      body: "Connect once, then send bill photos to InvoiceIQ on WhatsApp. Write \"to pay\" if it isn't paid yet, or \"received\" if a customer paid you. We save it and reply.",
+      image: { src: "/tour/whatsapp.webp", alt: "A WhatsApp chat: a receipt photo sent, and InvoiceIQ replying Saved as paid", caption: "Example: send a photo, get \"Saved as paid\" back" },
     });
   }
   if (!student) {
@@ -86,10 +98,6 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
     });
   }
   steps.push({
-    path: "/app", nav: null, target: "jump", title: "Jump anywhere",
-    body: "Press Ctrl K (or tap here) and type where you want to go.",
-  });
-  steps.push({
     path: "/app", nav: null, target: "cash", title: student ? "How long your money lasts" : "Your cash",
     body: "Enter the cash you have right now. After that it updates by itself: money you receive is added, and bills you pay are taken off.",
   });
@@ -98,47 +106,94 @@ export function tourSteps(accountType: "business" | "personal", role: string | n
       path: "/app", nav: null, target: "ask", title: "Ask about your money",
       body: "Type a question in plain words, like \"which bills are due this week?\", and get a quick answer from your own records.",
     });
+  }
+  steps.push({
+    path: "/app", nav: null, target: "jump", title: "Jump anywhere",
+    body: "Press Ctrl K (or tap here) and type where you want to go.",
+  });
+  if (!filer) {
     steps.push(
       {
-        path: "/upload", nav: "Upload", target: "quick-upload", title: "Upload straight to InvoiceIQ",
-        body: "Tap \"Photos or files\" to pick many photos or PDFs at once, or \"Take photos\" to snap bill after bill with the camera. They wait in a tray until you tap Read.",
+        path: "/app", nav: null, target: "upload-button", title: "Let's add some bills",
+        body: "Most days start here.",
+        doIt: { label: student ? "Tap \"Add a bill\"" : "Tap \"Upload a bill\"", until: "path" },
       },
       {
-        path: "/upload", nav: "Upload", target: "quick-upload", title: "How the AI reads them",
-        body: "Everything uploads first, so you can keep using the app. Then the AI reads each one in the background: shop, date, items, total and tax. It decides what it is: a bill you paid, a bill still to pay, or money a client paid you.",
+        id: "practice-add", path: "/upload", nav: "Upload", target: "practice-add", title: "Practice with example bills",
+        body: "Normally you'd tap \"Photos or files\" and pick lots of bills at once, or \"Take photos\" to snap one after another. Let's practise with 4 example bills. Nothing gets saved.",
+        doIt: { label: "Tap \"Add 4 example bills\"", until: "click" },
       },
       {
-        path: "/upload", nav: "Upload", target: "quick-upload", title: "Advances are split for you",
-        body: "If a bill shows an advance paid and an amount still due, we split it: the paid part goes to Expenses and the rest waits in To pay. You'll get a note with a Review button to check it.",
+        id: "practice-read", path: "/upload", nav: "Upload", target: "practice-read", title: "They wait in a tray",
+        body: "Add as many as you like, then read them all at once. They upload first, so you can keep using the app while the AI reads.",
+        doIt: { label: "Tap \"Read 4\"", until: "event" },
       },
       {
-        path: "/upload", nav: "Upload", target: "quick-upload", title: "Clear ones go straight in",
-        body: "Bills the AI is sure about go straight to your records. Blurry or unclear ones go to Review, with a note saying why. Every photo and PDF is also kept in Your uploads.",
+        id: "practice-result", path: "/upload", nav: "Upload", target: "practice-result", title: "Read and sorted",
+        body: "The AI read each bill and decided what it is. The fabric bill had Rs 30,000 paid in advance, so we split it: that part is paid, and Rs 50,000 is still to pay. Bills we're sure about go straight to your records. Unclear ones go to Review.",
+      },
+      {
+        id: "practice-delete", path: "/upload", nav: "Upload", target: "practice-delete", title: "Made a mistake? Delete it",
+        body: "Say the Hassan Traders one shouldn't be here. Every bill and record has a Delete button like this one.",
+        doIt: { label: "Tap Delete on Hassan Traders", until: "click" },
+      },
+      {
+        id: "practice-confirm", path: "/upload", nav: "Upload", target: "practice-confirm", title: "We always ask first",
+        body: "Nothing is deleted until you say yes, so a slip of the finger is safe. Deleting takes it out of your records and puts your cash back.",
+        doIt: { label: "Tap \"Yes, delete\"", until: "click" },
       },
       {
         path: "/upload", nav: "Upload", target: "kinds", title: "Or choose the section yourself",
-        body: "\"I already paid\", \"I still need to pay\" or \"Money I received\". Then add the photos below.",
+        body: "Prefer to sort them yourself? Pick \"I already paid\", \"I still need to pay\" or \"Money I received\", then add the photos below.",
+      },
+      {
+        path: "/upload", nav: "Upload", target: "nav:Review", title: "Now let's check Review",
+        body: "This is where unclear bills wait.",
+        doIt: { label: "Tap \"Review\"", until: "path" },
       },
     );
   }
   steps.push(
     {
       path: "/review", nav: "Review", target: "nav:Review", title: "Review",
-      body: "Anything we weren't sure about lands here, with a short note saying why. Fix what's off, pick paid, to pay, money in or half paid, then Approve.",
+      body: "Anything we weren't sure about waits here, with a note saying why. Fix what's wrong and choose what it is. Half paid? Type what you've paid and we work out the rest. Then Approve.",
+      image: { src: "/tour/review-half-paid.webp", alt: "Review with Half paid selected: already paid Rs 30,000, still to pay Rs 50,000", caption: "Example: a half paid bill being approved" },
     },
     {
-      path: "/records", nav: student ? "Spending" : "Expenses", target: "records-tabs", title: student ? "Income and spending" : "Sales and expenses",
+      path: "/review", nav: "Review", target: `nav:${expenses}`, title: "Where your bills are kept",
+      body: "Let's look at your records.",
+      doIt: { label: `Tap "${expenses}"`, until: "path" },
+    },
+    {
+      path: "/records", nav: expenses, target: "records-tabs", title: student ? "Income and spending" : "Sales and expenses",
       body: student
-        ? "Income and Spending each have their own page, with a total at the top, so the two never mix. Paid a bill later? Open it and press Mark paid, and your cash updates. You can also download everything as Excel."
-        : "Sales and Expenses each have their own page, with a total at the top. Open a bill to Mark paid or record a part payment. You can also download everything as Excel.",
+        ? "Income and Spending each have their own page, with a total at the top, so the two never mix. You can also download everything as Excel."
+        : "Sales and Expenses each have their own page, with a total at the top. You can also download everything as Excel.",
     },
     {
-      path: "/records", nav: student ? "Spending" : "Expenses", target: "records-tabs", title: "Delete or find the bill",
-      body: "Open a bill to Delete it or Remove it from your records. Every entry has a Delete too, and we always ask \"Are you sure?\" first. Your cash is fixed for you. Tap \"See the bill\" to see the photo it came from.",
+      path: "/records", nav: expenses, target: "first-bill", title: "Open a bill",
+      body: "Every bill opens up to show the photo, what's paid and what's left.",
+      doIt: { label: "Tap a bill", until: "click" },
+    },
+    {
+      path: "/records", nav: expenses, target: "bill-actions", title: "Pay, fix or delete",
+      body: "Here you can Mark paid, record a part payment, or Delete it. Remove from records keeps the photo. We always ask \"Are you sure?\" first, and your cash is put back for you. Sales and payments have a Delete under them too.",
+      image: { src: "/tour/record-delete.webp", alt: "A bill with an Are you sure? box and Yes, delete and Cancel buttons", caption: "Example: deleting a bill asks first" },
+    },
+    {
+      path: "/records", nav: expenses, target: "bill-photo-link", title: "See the bill behind a record",
+      body: "\"See it in Your uploads\" opens the photo it came from. Payments from an upload have a \"See the bill\" link too.",
+      image: { src: "/tour/see-bill.webp", alt: "A payment record with a See the bill link under it", caption: "Example: a payment with its See the bill link" },
     },
     {
       path: "/documents", nav: "Your uploads", target: "nav:Your uploads", title: "Your uploads",
-      body: "Every photo and PDF you've uploaded, with what it became. Tap one to see it, jump to its record, remove it from your records or delete it. Each record also has a link back to its bill.",
+      body: "Every photo and PDF you've uploaded or sent on WhatsApp, with what it became: Paid, To pay, Part paid, Money in or Needs review. Tap one to see it full size or jump to its record.",
+      image: { src: "/tour/uploads.webp", alt: "A grid of uploaded bills, each labelled Part paid, To pay, Paid or Money in", caption: "Example: your uploads, labelled by what they became" },
+    },
+    {
+      path: "/documents", nav: "Your uploads", target: "nav:Your uploads", title: "Remove or delete an upload",
+      body: "Open an upload. \"Remove from records\" takes it out of Sales and Expenses but keeps the photo. \"Delete\" removes the photo and its records. Both ask \"Are you sure?\" first.",
+      image: { src: "/tour/upload-delete.webp", alt: "An opened upload with an Are you sure? box: the photo is deleted and it comes out of your records too", caption: "Example: deleting an upload" },
     },
     ...(!student && !filer ? [{
       path: "/invoice" as const, nav: "New invoice", target: "nav:New invoice", title: "Make an invoice",

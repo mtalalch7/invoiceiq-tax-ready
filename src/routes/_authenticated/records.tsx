@@ -203,9 +203,9 @@ function BillsTab({ bills, txns, search, setSearch, title }: TabProps & { bills:
       </div>
       {filtered.length === 0 ? <Empty /> : (
         <ul className="mt-5 divide-y divide-border rounded-xl border border-border">
-          {filtered.map((b) => (
+          {filtered.map((b, i) => (
             <li key={b.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-              <button onClick={() => setOpen(b)} className="min-w-0 text-left">
+              <button onClick={() => setOpen(b)} className="min-w-0 text-left" data-tour={i === 0 ? "first-bill" : undefined}>
                 <p className="truncate font-medium hover:text-primary">{b.vendor || "Unnamed vendor"}</p>
                 <p className="truncate text-sm text-muted-foreground">{b.bill_date ?? "No date"} · {b.category ?? "No category"}</p>
               </button>
@@ -355,7 +355,7 @@ function BillDialog({ bill, paid, onClose, onChange }: { bill: RecordBill; paid:
           </div>
           <dl className="space-y-3 p-5 text-sm">
             {bill.file_path && (
-              <Link to="/documents" search={{ open: bill.id }} className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
+              <Link to="/documents" search={{ open: bill.id }} data-tour="bill-photo-link" className="inline-flex items-center gap-1.5 font-medium text-primary hover:underline">
                 <Images className="h-4 w-4" aria-hidden /> See it in Your uploads
               </Link>
             )}
@@ -400,7 +400,7 @@ function BillDialog({ bill, paid, onClose, onChange }: { bill: RecordBill; paid:
             ) : bill.status === "needs_review" ? (
               <Link to="/review" className="mt-4 block rounded-md border border-border px-4 py-2.5 text-center font-medium hover:bg-muted">Review this bill first</Link>
             ) : null}
-            <div className="border-t border-border pt-4">
+            <div className="border-t border-border pt-4" data-tour="bill-actions">
               {ask ? (
                 <ConfirmBar busy={busy} yes={ask === "remove" ? "Yes, remove" : "Yes, delete"} onYes={() => void dropBill()} onCancel={() => setAsk(null)}
                   text={ask === "remove"

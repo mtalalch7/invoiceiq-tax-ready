@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleHelp, X } from "lucide-react";
+import { CircleHelp, Hand, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useWorkspace } from "@/lib/workspace";
-import { markTourSeen, setTourStep, shouldOfferTour, tourSteps, useTourStep } from "@/lib/tour";
+import { markTourSeen, setTourStep, shouldOfferTour, TOUR_ACTION_EVENT, tourSteps, useTourStep } from "@/lib/tour";
 
 const btn = "rounded-md px-4 py-2 text-sm font-medium";
 
@@ -25,7 +25,7 @@ export function WelcomeTour() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Welcome to InvoiceIQ</DialogTitle>
-            <DialogDescription>Want us to walk you through the site? It takes about a minute, page by page.</DialogDescription>
+            <DialogDescription>Want a hands-on tour? You'll tap through each section and try a practice upload with example bills. It takes a few minutes, and you can stop any time.</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <button type="button" onClick={decline} className={`${btn} border border-border hover:bg-muted`}>Dive right in</button>
@@ -55,6 +55,15 @@ function findTarget(target: string | null): HTMLElement | null {
   return Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`)).find(visible) ?? null;
 }
 
+/** True for things that don't move when the page scrolls, like the header or the bottom menu. */
+function pinned(el: HTMLElement): boolean {
+  for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+    const p = getComputedStyle(n).position;
+    if (p === "fixed" || p === "sticky") return true;
+  }
+  return false;
+}
+
 /** Keep the spotlight on the target as the page loads, scrolls or resizes. */
 function useTargetBox(target: string | null, active: boolean): Box | null {
   const [box, setBox] = useState<Box | null>(null);
@@ -64,7 +73,12 @@ function useTargetBox(target: string | null, active: boolean): Box | null {
     const tick = () => {
       const el = findTarget(target);
       if (!el) { setBox(null); return; }
-      if (!scrolled) { scrolled = true; el.scrollIntoView({ block: "center", behavior: "smooth" }); }
+      if (!scrolled) {
+        scrolled = true;
+        // Bring it near the top, so the card (and its example picture) has room underneath.
+        const r0 = el.getBoundingClientRect();
+        if (!pinned(el)) window.scrollBy({ top: r0.top - 96, behavior: "smooth" });
+      }
       const r = el.getBoundingClientRect();
       setBox((b) => (b && b.top === r.top && b.left === r.left && b.width === r.width && b.height === r.height ? b : { top: r.top, left: r.left, width: r.width, height: r.height }));
     };
@@ -112,6 +126,15 @@ export function TourGuide() {
   const current = index >= 0 ? steps[index] : undefined;
   const here = !!current && pathname === current.path;
   const box = useTargetBox(current?.target ?? null, here);
+  const [measuredH, setMeasuredH] = useState(0);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setMeasuredH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   const [vw, setVw] = useState(() => (typeof window === "undefined" ? 1024 : window.innerWidth));
   const [vh, setVh] = useState(() => (typeof window === "undefined" ? 768 : window.innerHeight));
   useEffect(() => {
@@ -120,13 +143,37 @@ export function TourGuide() {
     return () => window.removeEventListener("resize", on);
   }, []);
 
+  // "Your turn" steps move on by themselves once the user does the thing.
+  const doIt = here ? current?.doIt : undefined;
+  const nextPath = steps[index + 1]?.path;
+  useEffect(() => {
+    if (current?.doIt?.until === "path" && nextPath && pathname === nextPath && current.path !== nextPath) setTourStep(index + 1);
+  }, [current, nextPath, pathname, index]);
+  useEffect(() => {
+    if (!doIt || doIt.until !== "click") return;
+    const onClick = (e: MouseEvent) => {
+      const el = findTarget(current?.target ?? null);
+      if (el && e.target instanceof Node && el.contains(e.target)) window.setTimeout(() => setTourStep(index + 1), 250);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [doIt, current, index]);
+  useEffect(() => {
+    if (!current?.id || current.doIt?.until !== "event") return;
+    const on = (e: Event) => { if ((e as CustomEvent).detail === current.id) setTourStep(index + 1); };
+    window.addEventListener(TOUR_ACTION_EVENT, on);
+    return () => window.removeEventListener(TOUR_ACTION_EVENT, on);
+  }, [current, index]);
+  // On phones a menu item may sit inside the ☰ menu.
+  const inMenu = !!box && !!current?.target?.startsWith("nav:") && findTarget(current.target)?.dataset["tourNav"] === "Menu";
+
   const goodLuck = (
     <Dialog open={finished} onOpenChange={(o) => { if (!o) setFinished(false); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>You're all set. Good luck! 🎉</DialogTitle>
+          <DialogTitle>You're set to go! 🎉</DialogTitle>
           <DialogDescription>
-            That's the whole tour. A great first step is to upload one bill or receipt. If you ever get stuck, press the Help button or take the tour again from Home. We're glad you're here.
+            That's the whole tour. Now try it for real: upload a few of your own bills and tap Read. If you ever get stuck, press Help or take the tour again from Home.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="gap-2">
@@ -149,12 +196,14 @@ export function TourGuide() {
 
   // Place the card below the spotlight if there's room, otherwise above; centred when nothing is highlighted.
   const phone = vw < 640;
-  const cardW = phone ? vw - 24 : CARD_W;
-  const cardH = 230;
+  const cardW = phone ? vw - 24 : current.image ? CARD_W + 60 : CARD_W;
+  const cardH = Math.min(measuredH || (current.image ? 420 : 230), vh - 24);
   let cardTop: number; let cardLeft: number;
   if (box && here) {
     const below = box.top + box.height + PAD + 70;
-    cardTop = below + cardH < vh ? below : Math.max(12, box.top - PAD - 70 - cardH);
+    const above = box.top - PAD - 70 - cardH;
+    // No room either side (tall card on a phone): sit at the bottom of the screen.
+    cardTop = below + cardH < vh ? below : above >= 12 ? above : Math.max(12, vh - cardH - 12);
     cardLeft = phone ? 12 : Math.min(Math.max(12, box.left + box.width / 2 - cardW / 2), vw - cardW - 12);
   } else {
     cardTop = Math.max(12, vh / 2 - cardH / 2);
@@ -169,7 +218,7 @@ export function TourGuide() {
       {here && box ? (
         <div
           aria-hidden
-          className="tour-spotlight pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary transition-all duration-300"
+          className={`tour-spotlight pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary transition-all duration-300 ${doIt ? "tour-doit" : ""}`}
           style={{ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2, boxShadow: "0 0 0 9999px color-mix(in oklab, var(--foreground) 62%, transparent)" }}
         />
       ) : here ? (
@@ -177,17 +226,30 @@ export function TourGuide() {
       ) : null}
       {here && box && arrowTo && <CurlyArrow from={arrowFrom} to={arrowTo} />}
       <div
+        ref={cardRef}
         role="dialog"
         aria-label="Site tour"
-        className="fixed z-[62] rounded-2xl border-2 border-primary bg-card p-5 shadow-xl transition-all duration-300"
-        style={here ? { top: cardTop, left: cardLeft, width: cardW } : { bottom: 80, right: 12, width: Math.min(cardW, vw - 24) }}
+        className="fixed z-[62] overflow-y-auto rounded-2xl border-2 border-primary bg-card p-5 shadow-xl transition-all duration-300"
+        style={here ? { top: cardTop, left: cardLeft, width: cardW, maxHeight: vh - 24 } : { bottom: 80, right: 12, width: Math.min(cardW, vw - 24), maxHeight: vh - 104 }}
       >
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-medium text-primary">Tour · {index + 1} of {steps.length}</p>
           <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
         </div>
         <h2 className="mt-1 text-lg font-semibold">{current.title}</h2>
+        {doIt && (
+          <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
+            <Hand className="h-4 w-4" aria-hidden /> Your turn: {doIt.label}{inMenu ? " (in the ☰ menu)" : ""}
+          </p>
+        )}
         <p className="mt-1 text-sm text-muted-foreground">{current.body}</p>
+        {current.image && (
+          <figure className="mt-3">
+            <img key={current.image.src} src={current.image.src} alt={current.image.alt} loading="eager"
+              className="tour-example h-auto max-h-40 w-full rounded-lg border border-border bg-background object-contain object-top" />
+            <figcaption className="mt-1 text-xs text-muted-foreground">{current.image.caption}</figcaption>
+          </figure>
+        )}
         <div className="mt-4 flex items-center justify-between gap-2">
           <button type="button" onClick={() => markTourSeen()} className="text-sm text-muted-foreground hover:underline">End tour</button>
           <div className="flex gap-2">
@@ -198,7 +260,9 @@ export function TourGuide() {
                 {index > 0 && <button type="button" onClick={() => go(index - 1)} className={`${btn} border border-border hover:bg-muted`}>Back</button>}
                 {last
                   ? <button type="button" onClick={finish} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Finish</button>
-                  : <button type="button" onClick={() => go(index + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next</button>}
+                  : doIt && box
+                    ? <button type="button" onClick={() => go(index + 1)} className={`${btn} text-muted-foreground hover:bg-muted`}>Skip</button>
+                    : <button type="button" onClick={() => go(index + 1)} className={`${btn} bg-primary text-primary-foreground hover:bg-primary/90`}>Next</button>}
               </>
             )}
           </div>

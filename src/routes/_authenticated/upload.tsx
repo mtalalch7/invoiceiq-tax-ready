@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, Camera, Check, FileText, Images, LoaderCircl
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
 import { createLimiter, createListStore, setUploadProgress, useListStore } from "@/lib/upload-store";
 import { CameraBatch } from "@/components/camera-batch";
+import { TourPractice } from "@/components/tour-practice";
 import { WhatsAppShortcut } from "@/components/whatsapp-shortcut";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
@@ -382,6 +383,7 @@ function UploadPage() {
                   </div>
                 </>
               )}
+              <TourPractice />
               <QuickSummary items={items.filter((i) => i.auto)} />
               <WhatsAppShortcut className="mt-4" />
             </section>

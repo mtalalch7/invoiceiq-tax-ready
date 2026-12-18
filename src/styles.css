@@ -278,3 +278,11 @@ a.bg-primary:hover, button.bg-primary:not(:disabled):hover { box-shadow: 0 12px 
   button:active, a:active, label:active { transform: none !important; }
 }
 @media print { main, main > *, main .grid > * { animation: none !important; } }
+
+/* "Your turn" tour steps: a stronger, faster glow so it's clear what to tap. */
+.tour-doit { animation: tour-doit-pulse 1s ease-in-out infinite; }
+@keyframes tour-doit-pulse {
+  0%, 100% { outline: 3px solid color-mix(in oklab, var(--primary) 70%, transparent); outline-offset: 4px; }
+  50% { outline: 6px solid color-mix(in oklab, var(--primary) 25%, transparent); outline-offset: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .tour-doit { animation: none; } }

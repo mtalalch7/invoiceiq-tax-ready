@@ -33,6 +33,16 @@ describe("guided tour", () => {
     expect(biz.slice(1).every((x) => x.target)).toBe(true);
   });
 
+  it("is hands-on: a practice upload in order, and every page reached by a tap", () => {
+    const biz = tourSteps("business", "owner");
+    const ids = biz.map((x) => x.id).filter(Boolean);
+    expect(ids).toEqual(["practice-add", "practice-read", "practice-result", "practice-delete", "practice-confirm"]);
+    // A "Your turn: tap ..." step that changes page leads straight to a step on another page.
+    biz.forEach((x, i) => { if (x.doIt?.until === "path") expect(biz[i + 1]?.path).not.toBe(x.path); });
+    expect(biz.filter((x) => x.doIt).length).toBeGreaterThanOrEqual(7);
+    expect(tourSteps("business", "tax_filer").some((x) => x.id)).toBe(false);
+  });
+
   it("skips owner-only settings for other roles", () => {
     const filer = tourSteps("business", "tax_filer").map((x) => x.path);
     expect(filer).not.toContain("/settings/plan");
