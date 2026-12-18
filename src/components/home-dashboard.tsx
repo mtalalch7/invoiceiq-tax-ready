@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, FileText, Repeat, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, MessageCircle, Zap, FileText, Repeat, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
 import { recurringBills, whenLabel } from "@/lib/recurring";
 import { applyReferralCode, pendingReferral, referralNotSetUp, rememberPendingReferral, REFERRAL_DISCOUNT } from "@/lib/referral";
 import { budgetWins, goalMilestone, loggingStreak, noSpendDays } from "@/lib/progress";
@@ -152,6 +152,7 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
         </section>
       </div>
 
+      <QuickCaptureCard />
       <SmartHome bills={data.bills} txns={data.txns} balance={business.cash_balance} reviewCount={data.reviewCount} />
 
       <RecurringCard bills={data.bills} today={today} />
@@ -255,6 +256,7 @@ function StudentHome({ workspace, data }: { workspace: Workspace; data: HomeData
 
   return (
     <>
+      <QuickCaptureCard />
       <section className={card} data-tour="cash">
         <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">Money left this month</h2></div>
         {runway.kind === "no_balance" ? (
@@ -328,6 +330,30 @@ function StudentHome({ workspace, data }: { workspace: Workspace; data: HomeData
         <UsageCard used={used} limit={data.monthlyReads} />
       </div>
     </>
+  );
+}
+
+/** The two fastest ways to add bills, right on Home: WhatsApp, and uploading a pile at once. */
+function QuickCaptureCard() {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Link to="/settings/chat-apps" className={`${card} group flex items-start gap-3 hover:border-primary`} data-tour="whatsapp">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white shadow-sm"><MessageCircle className="h-6 w-6" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block font-semibold">Send bills on WhatsApp</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">Snap a bill in WhatsApp and send it to InvoiceIQ. It's read and saved to your records, no app needed.</span>
+          <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">Connect WhatsApp <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
+        </span>
+      </Link>
+      <Link to="/upload" className={`${card} group flex items-start gap-3 hover:border-primary`}>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: "var(--brand-gradient)" }}><Zap className="h-6 w-6" aria-hidden /></span>
+        <span className="min-w-0">
+          <span className="block font-semibold">Upload a pile of bills at once</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">Add 50 photos or PDFs, or snap one after another. InvoiceIQ sorts them into paid, to pay, money in and part paid.</span>
+          <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">Upload straight to InvoiceIQ <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
+        </span>
+      </Link>
+    </div>
   );
 }
 

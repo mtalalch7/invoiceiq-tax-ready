@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Scissors, Sparkles, Upload as UploadIcon, Zap } from "lucide-react";
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
+import { createLimiter, createListStore, setUploadProgress, useListStore } from "@/lib/upload-store";
+import { CameraBatch } from "@/components/camera-batch";
 import { WorkspaceHeader } from "@/components/workspace-header";
 import { toast } from "sonner";
 import { loadMembership, type Membership } from "@/lib/workspace";
@@ -62,8 +64,14 @@ type UploadItem = {
   split?: { paid: number; left: number } | null;
 };
 
-/** How many files are read at the same time; the rest wait their turn. */
+/** Every file is uploaded first (4 at a time), then read (3 at a time) in the background. */
+const PARALLEL_UPLOADS = 4;
 const PARALLEL_READS = 3;
+// Shared with the rest of the app: the list and the reading carry on while the user goes to other pages.
+const uploadsStore = createListStore<UploadItem>();
+const uploadLine = createLimiter(PARALLEL_UPLOADS);
+const readLine = createLimiter(PARALLEL_READS);
+const isWorking = (i: UploadItem) => i.status === "queued" || i.status === "uploading" || i.status === "reading";
 const rs = (n: number) => `Rs ${n.toLocaleString("en-PK")}`;
 
 type SavedBill = ReadBill & FlowBill & { status: string; duplicate_of: string | null; confidence: number | null };
@@ -93,17 +101,12 @@ function UploadPage() {
   const quickFiles = useRef<HTMLInputElement>(null);
   const quickCamera = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  // Files wait in line so a pile of 30 photos doesn't hit the reader all at once.
-  const queue = useRef<(() => Promise<void>)[]>([]);
-  const running = useRef(0);
-  function pump() {
-    while (running.current < PARALLEL_READS && queue.current.length) {
-      const job = queue.current.shift()!;
-      running.current += 1;
-      void job().finally(() => { running.current -= 1; pump(); });
-    }
-  }
-  const [items, setItems] = useState<UploadItem[]>([]);
+  const items = useListStore(uploadsStore);
+  const setItems = uploadsStore.set;
+  const [cameraOpen, setCameraOpen] = useState(false);
+  useEffect(() => {
+    setUploadProgress({ working: items.filter(isWorking).length, total: items.length });
+  }, [items]);
   const [dragging, setDragging] = useState(false);
   const [kind, setKind] = useState<DocKind>(DEFAULT_DOC_KIND);
   // Bills waiting for "is this the right section?". Leaving the page without answering cancels them.
@@ -249,7 +252,9 @@ function UploadPage() {
       updateItem(id, { status: "failed", message: `This file could not be saved: ${error.message}`, retry: false });
       return;
     }
-    await extractBill(id, filePath, docKind, extension === "pdf" && !sample ? file : undefined, auto);
+    // Uploaded: now wait in the reading line, so every photo gets saved first and nothing blocks the next one.
+    updateItem(id, { status: "queued", message: null });
+    readLine.add(() => extractBill(id, filePath, docKind, extension === "pdf" && !sample ? file : undefined, auto));
   }
 
   async function settleKind(item: UploadItem, docKind: DocKind) {
@@ -288,15 +293,14 @@ function UploadPage() {
         rejected.push({ id, name: file.name, filePath: null, status: "failed", message: validationError, retry: false, kind });
       } else {
         accepted.push({
-          item: { id, name: file.name, filePath: null, status: "queued", message: null, retry: true, kind: sample ? "to_pay" : auto ? DEFAULT_DOC_KIND : kind, auto: auto && !sample },
+          item: { id, name: file.name, filePath: null, status: "uploading", message: null, retry: true, kind: sample ? "to_pay" : auto ? DEFAULT_DOC_KIND : kind, auto: auto && !sample },
           file,
         });
       }
     }
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
-    for (const { item, file } of accepted) queue.current.push(() => uploadFile(item.id, file, item.kind, sample, item.auto ?? false));
-    pump();
+    for (const { item, file } of accepted) uploadLine.add(() => uploadFile(item.id, file, item.kind, sample, item.auto ?? false));
     if (auto && accepted.length > 1) toast(`${accepted.length} files added. InvoiceIQ is reading and sorting them.`);
   }
 
@@ -347,7 +351,7 @@ function UploadPage() {
                 <button type="button" onClick={() => quickFiles.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
                   <Zap className="h-4 w-4" aria-hidden /> Upload many at once
                 </button>
-                <button type="button" onClick={() => quickCamera.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
+                <button type="button" onClick={() => setCameraOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
                   <Camera className="h-4 w-4" aria-hidden /> {items.some((i) => i.auto) ? "Snap the next bill" : "Snap bills one after another"}
                 </button>
               </div>
@@ -356,6 +360,9 @@ function UploadPage() {
               <input ref={quickCamera} type="file" accept="image/jpeg,image/png" capture="environment" className="hidden" aria-label="Take a photo of a bill"
                 onChange={(event) => { acceptFiles(Array.from(event.target.files ?? []), false, true); event.target.value = ""; }} />
               <QuickSummary items={items.filter((i) => i.auto)} />
+              <CameraBatch open={cameraOpen} onClose={() => setCameraOpen(false)}
+                onDone={(files) => { setCameraOpen(false); acceptFiles(files, false, true); }}
+                onFallback={() => { setCameraOpen(false); quickCamera.current?.click(); }} />
             </section>
 
             <div className="mt-8 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -434,7 +441,12 @@ function UploadPage() {
               <section className="mt-8" aria-live="polite">
                 <div className="flex items-center justify-between gap-4">
                   <h2 className="text-lg font-semibold">Your uploads</h2>
-                  <span className="text-sm text-muted-foreground">{items.length} {items.length === 1 ? "file" : "files"}</span>
+                  <span className="flex items-center gap-3 text-sm text-muted-foreground">
+                    {items.length} {items.length === 1 ? "file" : "files"}
+                    {!items.some(isWorking) && (
+                      <button type="button" onClick={() => setItems((c) => c.filter((i) => i.status === "confirm"))} className="font-medium text-primary hover:underline">Clear list</button>
+                    )}
+                  </span>
                 </div>
                 <ul className="mt-4 space-y-3">
                   {items.map((item) => (
@@ -447,7 +459,7 @@ function UploadPage() {
                     />
                   ))}
                 </ul>
-                {!items.some((i) => i.status === "queued" || i.status === "uploading" || i.status === "reading") && (
+                {!items.some(isWorking) && (
                   <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                     <button
                       onClick={() => { window.scrollTo({ top: 0, behavior: "smooth" }); fileInput.current?.click(); }}
@@ -481,6 +493,9 @@ async function discardBill(bill: { id: string; business_id: string }) {
 function QuickSummary({ items }: { items: UploadItem[] }) {
   if (!items.length) return null;
   const working = items.filter((i) => i.status === "queued" || i.status === "uploading" || i.status === "reading").length;
+  const uploading = items.filter((i) => i.status === "uploading").length;
+  const reading = items.filter((i) => i.status === "reading").length;
+  const waitingRead = items.filter((i) => i.status === "queued").length;
   const saved = items.filter((i) => i.status === "saved");
   const chips: [string, number, string][] = [
     ["Paid", saved.filter((i) => i.kind === "paid").length, "bg-accent text-accent-foreground"],
@@ -493,8 +508,9 @@ function QuickSummary({ items }: { items: UploadItem[] }) {
   return (
     <div className="mt-4 rounded-xl bg-muted/60 p-3" aria-live="polite">
       <p className="text-sm font-medium">
-        {working ? <><LoaderCircle className="mr-1.5 inline h-4 w-4 animate-spin text-primary" aria-hidden />Reading {working} of {items.length}…</> : <>All {items.length} read and sorted.</>}
+        {working ? <><LoaderCircle className="mr-1.5 inline h-4 w-4 animate-spin text-primary" aria-hidden />{items.length - working} of {items.length} done{uploading ? ` · ${uploading} uploading` : ""}{reading ? ` · ${reading} being read` : ""}{waitingRead ? ` · ${waitingRead} waiting` : ""}</> : <>All {items.length} read and sorted.</>}
       </p>
+      {working > 0 && <p className="mt-0.5 text-xs text-muted-foreground">Keep adding bills, or carry on using InvoiceIQ: reading continues in the background. Keep this app open until it finishes.</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {chips.filter(([, n]) => n > 0).map(([label, n, cls]) => <span key={label} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{n} {label}</span>)}
       </div>
@@ -543,7 +559,7 @@ function PartPayInline({ bill }: { bill: FlowBill }) {
 function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void; onCancel: () => void }) {
   const working = item.status === "queued" || item.status === "uploading" || item.status === "reading";
   const sorted = item.auto && item.status === "saved" ? "Sorted by InvoiceIQ: " : "";
-  const label = item.status === "queued" ? "Waiting in line" : item.status === "uploading" ? "Uploading"
+  const label = item.status === "queued" ? "Uploaded · waiting to be read" : item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
       : item.status === "saved" ? (item.auto ? sorted + (item.split ? "split into paid and still to pay" : item.kind === "received" ? "money received" : item.kind === "paid" ? "paid receipt" : "bill to pay") : item.split ? "Saved and split into paid and still to pay" : item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"

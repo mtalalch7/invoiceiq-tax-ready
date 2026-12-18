@@ -1,9 +1,11 @@
+import { useUploadProgress } from "@/lib/upload-store";
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, BarChart3, ChevronDown, ClipboardCheck, FileSpreadsheet, FileText, Home, Landmark, LogOut, Menu, MoreHorizontal,
   Settings, Shield, Target, TrendingDown, TrendingUp, Upload, X, type LucideIcon,
   ReceiptText,
+  LoaderCircle,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommandPalette } from "@/components/command-palette";
@@ -120,6 +122,7 @@ export function WorkspaceHeader() {
               )}
             </nav>
           )}
+          <UploadProgressPill />
           {ready && <CommandPalette nav={nav} business={w.data!.business.account_type !== "personal"} canEdit={w.data!.membership.role === "owner" || w.data!.membership.role === "accountant"} />}
           <ThemeToggle />
           <button onClick={signOut} className="hidden rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:inline-block">
@@ -182,5 +185,17 @@ export function WorkspaceHeader() {
         </div>
       )}
     </>
+  );
+}
+
+/** While bills are read in the background, a small "Reading 3 of 50" pill that leads back to Upload. */
+function UploadProgressPill() {
+  const p = useUploadProgress();
+  if (!p.working) return null;
+  return (
+    <Link to="/upload" className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-accent px-3 py-1.5 text-xs font-semibold text-accent-foreground" title="Bills being read">
+      <LoaderCircle className="h-3.5 w-3.5 animate-spin" aria-hidden />
+      <span className="hidden sm:inline">Reading bills</span> {p.total - p.working}/{p.total}
+    </Link>
   );
 }
