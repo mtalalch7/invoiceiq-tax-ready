@@ -5,7 +5,7 @@ import {
   ArrowLeft, BarChart3, ChevronDown, ClipboardCheck, FileSpreadsheet, FileText, Home, Landmark, LogOut, Menu, MoreHorizontal,
   Settings, Shield, Target, TrendingDown, TrendingUp, Upload, X, type LucideIcon,
   ReceiptText,
-  LoaderCircle,
+  LoaderCircle, Images,
 } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommandPalette } from "@/components/command-palette";
@@ -17,7 +17,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 
 const ICONS: Record<NavItem["icon"], LucideIcon> = {
   home: Home, upload: Upload, review: ClipboardCheck, sales: TrendingUp, expenses: TrendingDown, tax: Landmark,
-  insights: BarChart3, statements: FileSpreadsheet, settings: Settings, goals: Target, report: FileText, invoice: ReceiptText,
+  insights: BarChart3, statements: FileSpreadsheet, settings: Settings, goals: Target, report: FileText, invoice: ReceiptText, documents: Images,
 };
 
 const navClass = "inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";

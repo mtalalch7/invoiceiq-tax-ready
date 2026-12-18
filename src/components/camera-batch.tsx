@@ -101,7 +101,7 @@ export function CameraBatch({ open, onClose, onDone, onFallback }: {
           <Camera className="h-7 w-7" aria-hidden />
         </button>
         <button type="button" onClick={() => finish(true)} disabled={!shots.length}
-          className="inline-flex w-28 items-center justify-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-40">
+          className="inline-flex w-28 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">
           <Check className="h-4 w-4" aria-hidden /> Read {shots.length || ""}
         </button>
       </div>

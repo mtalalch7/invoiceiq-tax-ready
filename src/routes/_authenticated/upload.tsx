@@ -323,7 +323,10 @@ function UploadPage() {
       <main className="mx-auto max-w-3xl px-4 pb-16 pt-8 sm:px-5 sm:pt-12">
         <p className="text-sm font-medium text-primary">Add to your records</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight">Upload bills and receipts</h1>
-        <p className="mt-2 text-muted-foreground">Take a photo or choose JPG, PNG and PDF files, up to 10 MB each.</p>
+        <p className="mt-2 text-muted-foreground">
+          Take a photo or choose JPG, PNG and PDF files, up to 10 MB each.{" "}
+          <Link to="/documents" className="font-medium text-primary hover:underline">See everything you've uploaded</Link>
+        </p>
 
         {contextQuery.isPending ? (
           <div className="mt-8 h-64 animate-pulse rounded-2xl bg-muted" aria-label="Loading upload" />

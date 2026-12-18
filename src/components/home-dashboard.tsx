@@ -338,7 +338,7 @@ function QuickCaptureCard() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Link to="/settings/chat-apps" className={`${card} group flex items-start gap-3 hover:border-primary`} data-tour="whatsapp">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#25D366] text-white shadow-sm"><MessageCircle className="h-6 w-6" aria-hidden /></span>
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><MessageCircle className="h-6 w-6" aria-hidden /></span>
         <span className="min-w-0">
           <span className="block font-semibold">Send bills on WhatsApp</span>
           <span className="mt-0.5 block text-sm text-muted-foreground">Snap a bill in WhatsApp and send it to InvoiceIQ. It's read and saved to your records, no app needed.</span>

@@ -1,9 +1,9 @@
 /** Which menu items each kind of account sees. Kept pure so it can be tested. */
 export type NavItem = {
   label: string;
-  to: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings" | "/budget" | "/report" | "/invoice";
+  to: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings" | "/budget" | "/report" | "/invoice" | "/documents";
   tab?: "sales" | "expenses";
-  icon: "home" | "upload" | "review" | "sales" | "expenses" | "tax" | "insights" | "statements" | "settings" | "goals" | "report" | "invoice";
+  icon: "home" | "upload" | "review" | "sales" | "expenses" | "tax" | "insights" | "statements" | "settings" | "goals" | "report" | "invoice" | "documents";
 };
 
 export type Nav = { main: NavItem[]; more: NavItem[]; bottom: NavItem[] };
@@ -15,6 +15,7 @@ const INSIGHTS: NavItem = { label: "Insights", to: "/insights", icon: "insights"
 const STATEMENTS: NavItem = { label: "Statements", to: "/statements", icon: "statements" };
 const REPORT: NavItem = { label: "Monthly report", to: "/report", icon: "report" };
 const INVOICE: NavItem = { label: "New invoice", to: "/invoice", icon: "invoice" };
+const UPLOADS: NavItem = { label: "Your uploads", to: "/documents", icon: "documents" };
 
 export function navFor(accountType: string | null | undefined, role: string | null | undefined): Nav {
   if (role === "tax_filer") {
@@ -27,7 +28,7 @@ export function navFor(accountType: string | null | undefined, role: string | nu
     const add: NavItem = { label: "Add", to: "/upload", icon: "upload" };
     return {
       main: [HOME, add, spending, income, { label: "Budget & goals", to: "/budget", icon: "goals" }, TAX, SETTINGS],
-      more: [{ label: "Review", to: "/review", icon: "review" }, INSIGHTS, REPORT, STATEMENTS],
+      more: [{ label: "Review", to: "/review", icon: "review" }, UPLOADS, INSIGHTS, REPORT, STATEMENTS],
       bottom: [HOME, add, spending, income],
     };
   }
@@ -36,7 +37,7 @@ export function navFor(accountType: string | null | undefined, role: string | nu
   const expenses: NavItem = { label: "Expenses", to: "/records", tab: "expenses", icon: "expenses" };
   return {
     main: [HOME, upload, { label: "Review", to: "/review", icon: "review" }, sales, expenses, TAX],
-    more: [INVOICE, INSIGHTS, REPORT, STATEMENTS, SETTINGS],
+    more: [INVOICE, UPLOADS, INSIGHTS, REPORT, STATEMENTS, SETTINGS],
     bottom: [HOME, upload, sales, expenses],
   };
 }

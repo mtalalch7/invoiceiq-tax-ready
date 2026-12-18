@@ -10,6 +10,7 @@ export function commandsFor(nav: Nav, opts: { business: boolean; canEdit: boolea
   const actions: Command[] = opts.canEdit ? [
     { id: "a-upload", label: "Upload a bill or receipt", hint: "Action", to: "/upload", keywords: "photo scan add receipt pdf" },
     ...(opts.business ? [{ id: "a-invoice", label: "Make a new invoice", hint: "Action", to: "/invoice", keywords: "bill customer whatsapp send" }] : []),
+    { id: "a-uploads", label: "See all uploaded bills and photos", hint: "Go to", to: "/documents", keywords: "gallery images files receipts pictures documents" },
     { id: "a-explain", label: "Explain my month (AI)", hint: "Action", to: "/app", keywords: "summary ai ask month" },
     { id: "a-ask", label: "Ask about my money (AI)", hint: "Action", to: "/app", keywords: "question chat agent" },
     { id: "a-whatsapp", label: "Connect WhatsApp", hint: "Settings", to: "/settings/chat-apps", keywords: "bot phone link" },
