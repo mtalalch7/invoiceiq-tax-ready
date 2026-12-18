@@ -232,6 +232,9 @@ function BillReview({ bill }: { bill: Bill }) {
 
   const sample = isSampleBill(bill.file_path);
   const [kind, setKind] = useState<DocKind>(() => recalledKind(bill.file_path) ?? DEFAULT_DOC_KIND);
+  // "Half paid": a bill to pay with an advance already paid. Pre-filled when the AI read an advance on it.
+  const [part, setPart] = useState(() => recalledAdvance(bill.file_path) != null);
+  const [advanceText, setAdvanceText] = useState(() => recalledAdvance(bill.file_path)?.toString() ?? "");
   const ws = useWorkspace();
   const nameMissing = nameNeedsCheck(form.vendor, ws.data?.business.name);
 
@@ -239,6 +242,12 @@ function BillReview({ bill }: { bill: Bill }) {
     if (sample && status === "unpaid") return;
     if (status === "unpaid" && nameMissing) {
       setError(kind === "received" ? "Please type the name of the client who paid you." : "Please type the shop or company name.");
+      return;
+    }
+    const totalNow = numberValue(form.total);
+    const advanceNow = part ? numberValue(advanceText) : null;
+    if (status === "unpaid" && part && !(advanceNow != null && advanceNow > 0 && (totalNow == null || advanceNow < totalNow))) {
+      setError("Type how much is already paid. It must be more than 0 and less than the total.");
       return;
     }
     setBusy(status ?? "save"); setError(null); setNotice(null);
@@ -262,7 +271,7 @@ function BillReview({ bill }: { bill: Bill }) {
       const problem = await applyDocKind(kind, flow);
       if (problem) { setError(problem); return; }
     } else if (status === "unpaid") {
-      const advance = recalledAdvance(bill.file_path);
+      const advance = part ? advanceNow : null;
       if (advance) {
         const r = await splitAdvance(flow, advance);
         if (!r.error) {
@@ -321,12 +330,30 @@ function BillReview({ bill }: { bill: Bill }) {
               <p className="text-sm font-medium">This is</p>
               <div className="mt-1 flex flex-wrap gap-2" role="radiogroup">
                 {DOC_KINDS.map((k) => (
-                  <button key={k.value} type="button" role="radio" aria-checked={kind === k.value} onClick={() => setKind(k.value)}
-                    className={`rounded-full border px-3 py-1.5 text-sm font-medium ${kind === k.value ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>
+                  <button key={k.value} type="button" role="radio" aria-checked={kind === k.value && !part} onClick={() => { setKind(k.value); setPart(false); }}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium ${kind === k.value && !part ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>
                     {k.label}
                   </button>
                 ))}
+                <button type="button" role="radio" aria-checked={part} onClick={() => { setKind("to_pay"); setPart(true); }}
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium ${part ? "border-primary bg-accent text-accent-foreground" : "border-border hover:bg-muted"}`}>
+                  Half paid / advance paid
+                </button>
               </div>
+              {part && (
+                <div className="mt-3 grid gap-3 rounded-lg border border-primary/30 bg-accent/40 p-3 sm:grid-cols-2">
+                  <Field label="Already paid (Rs)">
+                    <input type="number" min="0" step="0.01" className={inputClass} value={advanceText} onChange={(e) => setAdvanceText(e.target.value)} placeholder="e.g. 30000" />
+                  </Field>
+                  <div className="text-sm">
+                    <p className="font-medium">Still to pay</p>
+                    <p className="mt-2 text-lg font-semibold text-review">
+                      {(() => { const t = numberValue(form.total); const a = numberValue(advanceText); return t != null && a != null && a < t ? `Rs ${(t - a).toLocaleString("en-PK")}` : "—"; })()}
+                    </p>
+                    <p className="text-xs text-muted-foreground">Approving splits the bill: the paid part is recorded now, and we remind you about the rest.</p>
+                  </div>
+                </div>
+              )}
               {(() => {
                 const w = kindWarning(kind, { due_date: form.due_date || null, bill_date: form.bill_date || null }, localToday());
                 return w ? (
