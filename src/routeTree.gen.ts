@@ -21,6 +21,7 @@ import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/ap
 import { Route as AuthenticatedBudgetRouteImport } from './routes/_authenticated/budget'
 import { Route as AuthenticatedHelpRouteImport } from './routes/_authenticated/help'
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
+import { Route as AuthenticatedInvoiceRouteImport } from './routes/_authenticated/invoice'
 import { Route as AuthenticatedRecordsRouteImport } from './routes/_authenticated/records'
 import { Route as AuthenticatedReportRouteImport } from './routes/_authenticated/report'
 import { Route as AuthenticatedReviewRouteImport } from './routes/_authenticated/review'
@@ -95,6 +96,11 @@ const AuthenticatedHelpRoute = AuthenticatedHelpRouteImport.update({
 const AuthenticatedInsightsRoute = AuthenticatedInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInvoiceRoute = AuthenticatedInvoiceRouteImport.update({
+  id: '/invoice',
+  path: '/invoice',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedRecordsRoute = AuthenticatedRecordsRouteImport.update({
@@ -197,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/budget': typeof AuthenticatedBudgetRoute
   '/help': typeof AuthenticatedHelpRoute
   '/insights': typeof AuthenticatedInsightsRoute
+  '/invoice': typeof AuthenticatedInvoiceRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/report': typeof AuthenticatedReportRoute
   '/review': typeof AuthenticatedReviewRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByTo {
   '/budget': typeof AuthenticatedBudgetRoute
   '/help': typeof AuthenticatedHelpRoute
   '/insights': typeof AuthenticatedInsightsRoute
+  '/invoice': typeof AuthenticatedInvoiceRoute
   '/records': typeof AuthenticatedRecordsRoute
   '/report': typeof AuthenticatedReportRoute
   '/review': typeof AuthenticatedReviewRoute
@@ -257,6 +265,7 @@ export interface FileRoutesById {
   '/_authenticated/budget': typeof AuthenticatedBudgetRoute
   '/_authenticated/help': typeof AuthenticatedHelpRoute
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
+  '/_authenticated/invoice': typeof AuthenticatedInvoiceRoute
   '/_authenticated/records': typeof AuthenticatedRecordsRoute
   '/_authenticated/report': typeof AuthenticatedReportRoute
   '/_authenticated/review': typeof AuthenticatedReviewRoute
@@ -288,6 +297,7 @@ export interface FileRouteTypes {
     | '/budget'
     | '/help'
     | '/insights'
+    | '/invoice'
     | '/records'
     | '/report'
     | '/review'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/budget'
     | '/help'
     | '/insights'
+    | '/invoice'
     | '/records'
     | '/report'
     | '/review'
@@ -347,6 +358,7 @@ export interface FileRouteTypes {
     | '/_authenticated/budget'
     | '/_authenticated/help'
     | '/_authenticated/insights'
+    | '/_authenticated/invoice'
     | '/_authenticated/records'
     | '/_authenticated/report'
     | '/_authenticated/review'
@@ -462,6 +474,13 @@ declare module '@tanstack/react-router' {
       path: '/insights'
       fullPath: '/insights'
       preLoaderRoute: typeof AuthenticatedInsightsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/invoice': {
+      id: '/_authenticated/invoice'
+      path: '/invoice'
+      fullPath: '/invoice'
+      preLoaderRoute: typeof AuthenticatedInvoiceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/records': {
@@ -585,6 +604,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBudgetRoute: typeof AuthenticatedBudgetRoute
   AuthenticatedHelpRoute: typeof AuthenticatedHelpRoute
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
+  AuthenticatedInvoiceRoute: typeof AuthenticatedInvoiceRoute
   AuthenticatedRecordsRoute: typeof AuthenticatedRecordsRoute
   AuthenticatedReportRoute: typeof AuthenticatedReportRoute
   AuthenticatedReviewRoute: typeof AuthenticatedReviewRoute
@@ -606,6 +626,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBudgetRoute: AuthenticatedBudgetRoute,
   AuthenticatedHelpRoute: AuthenticatedHelpRoute,
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
+  AuthenticatedInvoiceRoute: AuthenticatedInvoiceRoute,
   AuthenticatedRecordsRoute: AuthenticatedRecordsRoute,
   AuthenticatedReportRoute: AuthenticatedReportRoute,
   AuthenticatedReviewRoute: AuthenticatedReviewRoute,

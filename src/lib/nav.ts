@@ -1,9 +1,9 @@
 /** Which menu items each kind of account sees. Kept pure so it can be tested. */
 export type NavItem = {
   label: string;
-  to: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings" | "/budget" | "/report";
+  to: "/app" | "/upload" | "/review" | "/records" | "/insights" | "/statements" | "/tax-pack" | "/settings" | "/budget" | "/report" | "/invoice";
   tab?: "sales" | "expenses";
-  icon: "home" | "upload" | "review" | "sales" | "expenses" | "tax" | "insights" | "statements" | "settings" | "goals" | "report";
+  icon: "home" | "upload" | "review" | "sales" | "expenses" | "tax" | "insights" | "statements" | "settings" | "goals" | "report" | "invoice";
 };
 
 export type Nav = { main: NavItem[]; more: NavItem[]; bottom: NavItem[] };
@@ -14,6 +14,7 @@ const SETTINGS: NavItem = { label: "Settings", to: "/settings", icon: "settings"
 const INSIGHTS: NavItem = { label: "Insights", to: "/insights", icon: "insights" };
 const STATEMENTS: NavItem = { label: "Statements", to: "/statements", icon: "statements" };
 const REPORT: NavItem = { label: "Monthly report", to: "/report", icon: "report" };
+const INVOICE: NavItem = { label: "New invoice", to: "/invoice", icon: "invoice" };
 
 export function navFor(accountType: string | null | undefined, role: string | null | undefined): Nav {
   if (role === "tax_filer") {
@@ -35,7 +36,7 @@ export function navFor(accountType: string | null | undefined, role: string | nu
   const expenses: NavItem = { label: "Expenses", to: "/records", tab: "expenses", icon: "expenses" };
   return {
     main: [HOME, upload, { label: "Review", to: "/review", icon: "review" }, sales, expenses, TAX],
-    more: [INSIGHTS, REPORT, STATEMENTS, SETTINGS],
+    more: [INVOICE, INSIGHTS, REPORT, STATEMENTS, SETTINGS],
     bottom: [HOME, upload, sales, expenses],
   };
 }

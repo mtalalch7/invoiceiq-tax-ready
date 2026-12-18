@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { LoaderCircle, MessageCircleQuestion } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { askAnswer, askError } from "@/lib/ask";
+import { askAgent } from "@/lib/ask";
 
 const EXAMPLES = ["How much did I spend on food last month?", "Which bills are due this week?", "Can I afford my bills this month?"];
 
@@ -17,29 +17,9 @@ export function AskPanel() {
     setBusy(true);
     setError(null);
     setAnswer(null);
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 60_000);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Please sign in again.");
-      const res = await fetch("/api/ask", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
-        signal: controller.signal,
-      });
-      const raw = await res.text();
-      let payload: unknown = raw;
-      try { payload = JSON.parse(raw); } catch { /* plain text reply */ }
-      if (!res.ok) { setError(askError(res.status, payload)); return; }
-      setAnswer(askAnswer(payload) ?? "No answer came back. Please try again.");
-    } catch (e) {
-      setError(e instanceof Error && e.message === "Please sign in again." ? e.message : "The assistant couldn't answer right now. Please try again.");
-    } finally {
-      window.clearTimeout(timer);
-      setBusy(false);
-    }
+    const r = await askAgent(text, async () => (await supabase.auth.getSession()).data.session?.access_token);
+    if ("answer" in r) setAnswer(r.answer); else setError(r.error);
+    setBusy(false);
   }
 
   return (

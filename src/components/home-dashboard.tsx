@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Repeat, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
+import { AlertTriangle, FileText, Repeat, ArrowDownRight, ArrowUpRight, Award, CalendarClock, Check, ClipboardCheck, Flame, Leaf, Plus, Target, Upload, Wallet } from "lucide-react";
 import { recurringBills, whenLabel } from "@/lib/recurring";
 import { applyReferralCode, pendingReferral, referralNotSetUp, rememberPendingReferral, REFERRAL_DISCOUNT } from "@/lib/referral";
 import { budgetWins, goalMilestone, loggingStreak, noSpendDays } from "@/lib/progress";
 import { AskPanel } from "@/components/ask-panel";
+import { SmartHome } from "@/components/smart-home";
 import { WelcomeTour } from "@/components/welcome-tour";
 import { ClientFile } from "@/components/client-file";
 import { setTourStep } from "@/lib/tour";
@@ -40,6 +41,11 @@ export function HomeDashboard({ workspace }: { workspace: Workspace }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-4">
           <WelcomeTour />
+          {!student && membership.role !== "tax_filer" && (
+            <Link to="/invoice" className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <FileText className="h-4 w-4" aria-hidden /> New invoice
+            </Link>
+          )}
           {!student && membership.role !== "tax_filer" && <RecordSaleButton workspace={workspace} />}
           <Link to="/upload" data-tour="upload-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <Upload className="h-4 w-4" aria-hidden /> {student ? "Add a bill" : "Upload a bill"}
@@ -142,6 +148,8 @@ function BusinessHome({ workspace, data }: { workspace: Workspace; data: HomeDat
           <CashBalanceForm workspace={workspace} />
         </section>
       </div>
+
+      <SmartHome bills={data.bills} txns={data.txns} balance={business.cash_balance} reviewCount={data.reviewCount} />
 
       <RecurringCard bills={data.bills} today={today} />
     </>
