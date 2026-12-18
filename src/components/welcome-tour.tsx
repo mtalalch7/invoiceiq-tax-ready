@@ -125,7 +125,11 @@ export function TourGuide() {
   const index = step === null ? -1 : Math.min(step, steps.length - 1);
   const current = index >= 0 ? steps[index] : undefined;
   const here = !!current && pathname === current.path;
-  const box = useTargetBox(current?.target ?? null, here);
+  // Menu items: the menu opens to show where it is ("show"), then closes so the page can be seen ("page").
+  const [menuPhase, setMenuPhase] = useState<{ index: number; phase: "show" | "page" } | null>(null);
+  const [replay, setReplay] = useState(0);
+  const pagePhase = menuPhase?.index === index && menuPhase.phase === "page";
+  const box = useTargetBox(pagePhase ? null : current?.target ?? null, here);
   const [measuredH, setMeasuredH] = useState(0);
   const cardRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -172,16 +176,27 @@ export function TourGuide() {
       if (opened.current) { opened.current = null; window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: "close" })); }
       return;
     }
-    const t = window.setTimeout(() => {
+    const timers: number[] = [];
+    timers.push(window.setTimeout(() => {
       const el = findTarget(menuTarget);
       const holder = el?.dataset["tourNav"];
       if (holder === "Menu" || holder === "More") {
         opened.current = menuTarget;
+        setMenuPhase({ index, phase: "show" });
         window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: holder === "Menu" ? "menu" : "more" }));
+        // "Your turn" steps keep it open so they can tap; the rest close it after a moment to show the page.
+        if (!steps[index]?.doIt) {
+          timers.push(window.setTimeout(() => {
+            opened.current = null;
+            window.dispatchEvent(new CustomEvent(TOUR_MENU_EVENT, { detail: "close" }));
+            setMenuPhase({ index, phase: "page" });
+          }, 2200));
+        }
       }
-    }, 450);
-    return () => window.clearTimeout(t);
-  }, [menuTarget, index]);
+    }, 450));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [menuTarget, index, replay]);
   // On phones a menu item may sit inside the ☰ menu.
   const inMenu = !!box && !!current?.target?.startsWith("nav:") && findTarget(current.target)?.dataset["tourNav"] === "Menu";
 
@@ -239,7 +254,7 @@ export function TourGuide() {
           className={`tour-spotlight pointer-events-none fixed z-[60] rounded-xl ring-4 ring-primary transition-all duration-300 ${doIt ? "tour-doit" : ""}`}
           style={{ top: box.top - PAD, left: box.left - PAD, width: box.width + PAD * 2, height: box.height + PAD * 2, boxShadow: "0 0 0 9999px color-mix(in oklab, var(--foreground) 62%, transparent)" }}
         />
-      ) : here ? (
+      ) : here && !pagePhase ? (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-[60]" style={{ background: "color-mix(in oklab, var(--foreground) 62%, transparent)" }} />
       ) : null}
       {here && box && arrowTo && <CurlyArrow from={arrowFrom} to={arrowTo} />}
@@ -248,13 +263,18 @@ export function TourGuide() {
         role="dialog"
         aria-label="Site tour"
         className="fixed z-[62] overflow-y-auto rounded-2xl border-2 border-primary bg-card p-5 shadow-xl transition-all duration-300"
-        style={here ? { top: cardTop, left: cardLeft, width: cardW, maxHeight: vh - 24 } : { bottom: 80, right: 12, width: Math.min(cardW, vw - 24), maxHeight: vh - 104 }}
+        style={here && pagePhase ? { bottom: phone ? 84 : 24, left: phone ? 12 : vw - cardW - 24, width: cardW, maxHeight: vh - 120 } : here ? { top: cardTop, left: cardLeft, width: cardW, maxHeight: vh - 24 } : { bottom: 80, right: 12, width: Math.min(cardW, vw - 24), maxHeight: vh - 104 }}
       >
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-medium text-primary">Tour · {index + 1} of {steps.length}</p>
           <button type="button" onClick={() => markTourSeen()} aria-label="End tour" className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
         </div>
         <h2 className="mt-1 text-lg font-semibold">{current.title}</h2>
+        {pagePhase && (
+          <button type="button" onClick={() => { setMenuPhase(null); setReplay((r) => r + 1); }} className="mt-1 text-xs font-medium text-primary hover:underline">
+            Show me where it is in the {phone ? "☰ menu" : "More list"} again
+          </button>
+        )}
         {doIt && (
           <p className="mt-2 inline-flex items-center gap-2 rounded-full bg-primary px-3 py-1 text-sm font-semibold text-primary-foreground">
             <Hand className="h-4 w-4" aria-hidden /> Your turn: {doIt.label}{inMenu ? " (in the ☰ menu)" : ""}
