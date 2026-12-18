@@ -350,7 +350,6 @@ function BillReview({ bill }: { bill: Bill }) {
                     <p className="mt-2 text-lg font-semibold text-review">
                       {(() => { const t = numberValue(form.total); const a = numberValue(advanceText); return t != null && a != null && a < t ? `Rs ${(t - a).toLocaleString("en-PK")}` : "—"; })()}
                     </p>
-                    <p className="text-xs text-muted-foreground">Approving splits the bill: the paid part is recorded now, and we remind you about the rest.</p>
                   </div>
                 </div>
               )}

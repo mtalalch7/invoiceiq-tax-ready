@@ -341,7 +341,7 @@ function QuickCaptureCard() {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm"><MessageCircle className="h-6 w-6" aria-hidden /></span>
         <span className="min-w-0">
           <span className="block font-semibold">Send bills on WhatsApp</span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">Snap a bill in WhatsApp and send it to InvoiceIQ. It's read and saved to your records, no app needed.</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">Send a bill photo. It's saved for you.</span>
           <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">Connect WhatsApp <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
         </span>
       </Link>
@@ -349,7 +349,7 @@ function QuickCaptureCard() {
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm" style={{ background: "var(--brand-gradient)" }}><Zap className="h-6 w-6" aria-hidden /></span>
         <span className="min-w-0">
           <span className="block font-semibold">Upload a pile of bills at once</span>
-          <span className="mt-0.5 block text-sm text-muted-foreground">Add 50 photos or PDFs, or snap one after another. InvoiceIQ sorts them into paid, to pay, money in and part paid.</span>
+          <span className="mt-0.5 block text-sm text-muted-foreground">Add many photos or PDFs. We sort them.</span>
           <span className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary">Upload straight to InvoiceIQ <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden /></span>
         </span>
       </Link>

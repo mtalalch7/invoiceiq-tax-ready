@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { AlertTriangle, ArrowRight, Camera, Check, FileText, LoaderCircle, RotateCcw, Scissors, Sparkles, Upload as UploadIcon, Zap } from "lucide-react";
+import { AlertTriangle, ArrowRight, Camera, Check, FileText, Images, LoaderCircle, RotateCcw, Scissors, Sparkles, Upload as UploadIcon, Zap } from "lucide-react";
 import { pdfFirstPageToJpeg } from "@/lib/pdf-to-image";
 import { createLimiter, createListStore, setUploadProgress, useListStore } from "@/lib/upload-store";
 import { CameraBatch } from "@/components/camera-batch";
@@ -103,7 +103,18 @@ function UploadPage() {
   const navigate = useNavigate();
   const items = useListStore(uploadsStore);
   const setItems = uploadsStore.set;
-  const [cameraOpen, setCameraOpen] = useState(false);
+  // "tray": camera adds to the Upload-straight-to-InvoiceIQ pile; "section": camera photos go to the chosen section.
+  const [cameraOpen, setCameraOpen] = useState<"tray" | "section" | null>(null);
+  // Files picked for "Upload straight to InvoiceIQ", waiting for the user to tap Read.
+  const [tray, setTray] = useState<File[]>([]);
+  function addToTray(files: File[]) {
+    if (files.length) setTray((c) => [...c, ...files]);
+  }
+  function readTray() {
+    const files = tray;
+    setTray([]);
+    acceptFiles(files, false, true);
+  }
   useEffect(() => {
     setUploadProgress({ working: items.filter(isWorking).length, total: items.length });
   }, [items]);
@@ -225,7 +236,7 @@ function UploadPage() {
       }
       updateItem(id, { status: outcome, message: why, bill, split, kind: docKind });
       if (split) {
-        toast.success(`Bill split: ${rs(split.paid)} already paid, ${rs(split.left)} still to pay`, {
+        toast.success(`Split: ${rs(split.paid)} paid · ${rs(split.left)} to pay`, {
           description: bill?.vendor ?? undefined,
           action: { label: "Review", onClick: () => void navigate({ to: "/records", search: { tab: "expenses", vendor: bill?.vendor ?? undefined } }) },
         });
@@ -301,7 +312,7 @@ function UploadPage() {
     const additions = [...rejected, ...accepted.map(({ item }) => item)];
     if (additions.length) setItems((current) => [...additions, ...current]);
     for (const { item, file } of accepted) uploadLine.add(() => uploadFile(item.id, file, item.kind, sample, item.auto ?? false));
-    if (auto && accepted.length > 1) toast(`${accepted.length} files added. InvoiceIQ is reading and sorting them.`);
+    if (auto && accepted.length > 1) toast(`Reading ${accepted.length} files`);
   }
 
   async function trySample() {
@@ -340,33 +351,41 @@ function UploadPage() {
         ) : (
           <>
             <section className="accent-top mt-8 rounded-2xl border border-primary/30 bg-card p-5 sm:p-6" data-tour="quick-upload" aria-labelledby="quick-title">
-              <div className="flex items-start gap-3">
+              <div className="flex items-center gap-3">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white" style={{ background: "var(--brand-gradient)" }}><Sparkles className="h-5 w-5" aria-hidden /></span>
                 <div>
                   <h2 id="quick-title" className="text-lg font-semibold">Upload straight to InvoiceIQ</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Add as many photos and PDFs as you like. InvoiceIQ reads each one and sorts it for you: paid receipts, bills to pay,
-                    money from clients, and bills with an advance split into <span className="font-medium text-foreground">paid</span> and <span className="font-medium text-foreground">still to pay</span>.
-                  </p>
+                  <p className="text-sm text-muted-foreground">Add everything, then tap Read. We sort it.</p>
                 </div>
               </div>
-              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={() => quickFiles.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
-                  <Zap className="h-4 w-4" aria-hidden /> Upload many at once
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => quickFiles.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-4 py-3 font-medium hover:bg-muted">
+                  <Images className="h-4 w-4" aria-hidden /> Photos or files
                 </button>
-                <button type="button" onClick={() => setCameraOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
-                  <Camera className="h-4 w-4" aria-hidden /> {items.some((i) => i.auto) ? "Snap the next bill" : "Snap bills one after another"}
+                <button type="button" onClick={() => setCameraOpen("tray")} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-4 py-3 font-medium hover:bg-muted">
+                  <Camera className="h-4 w-4" aria-hidden /> Take photos
                 </button>
               </div>
-              <input ref={quickFiles} type="file" multiple accept={BILL_FILE_ACCEPT} className="hidden" aria-label="Upload many bills at once"
-                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? []), false, true); event.target.value = ""; }} />
-              <input ref={quickCamera} type="file" accept="image/jpeg,image/png" capture="environment" className="hidden" aria-label="Take a photo of a bill"
-                onChange={(event) => { acceptFiles(Array.from(event.target.files ?? []), false, true); event.target.value = ""; }} />
+              <input ref={quickFiles} type="file" multiple accept={BILL_FILE_ACCEPT} className="hidden" aria-label="Add photos or files"
+                onChange={(event) => { addToTray(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+              <input ref={quickCamera} type="file" accept="image/jpeg,image/png" capture="environment" className="hidden" aria-label="Take a photo"
+                onChange={(event) => { addToTray(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+              {tray.length > 0 && (
+                <>
+                  <Tray files={tray} onRemove={(f) => setTray((c) => c.filter((x) => x !== f))} />
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" onClick={readTray} className="inline-flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary/90">
+                      <Zap className="h-4 w-4" aria-hidden /> Read {tray.length}
+                    </button>
+                    <button type="button" onClick={() => setTray([])} className="rounded-md px-4 py-3 text-sm font-medium text-muted-foreground hover:bg-muted">Clear</button>
+                  </div>
+                </>
+              )}
               <QuickSummary items={items.filter((i) => i.auto)} />
-              <CameraBatch open={cameraOpen} onClose={() => setCameraOpen(false)}
-                onDone={(files) => { setCameraOpen(false); acceptFiles(files, false, true); }}
-                onFallback={() => { setCameraOpen(false); quickCamera.current?.click(); }} />
             </section>
+            <CameraBatch open={cameraOpen !== null} doneLabel={cameraOpen === "tray" ? "Add" : "Read"} onClose={() => setCameraOpen(null)}
+              onDone={(files) => { const mode = cameraOpen; setCameraOpen(null); if (mode === "tray") addToTray(files); else acceptFiles(files); }}
+              onFallback={() => { const mode = cameraOpen; setCameraOpen(null); (mode === "tray" ? quickCamera : cameraInput).current?.click(); }} />
 
             <div className="mt-8 flex items-center gap-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
               <span className="h-px flex-1 bg-border" /> or choose the section yourself <span className="h-px flex-1 bg-border" />
@@ -408,8 +427,8 @@ function UploadPage() {
                 <button onClick={() => fileInput.current?.click()} className="rounded-md bg-primary px-5 py-3 font-medium text-primary-foreground hover:bg-primary/90">
                   Choose files
                 </button>
-                <button onClick={() => cameraInput.current?.click()} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
-                  <Camera className="h-4 w-4" aria-hidden /> Take a photo
+                <button onClick={() => setCameraOpen("section")} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-5 py-3 font-medium hover:bg-muted">
+                  <Camera className="h-4 w-4" aria-hidden /> Take photos
                 </button>
               </div>
               <input
@@ -492,6 +511,30 @@ async function discardBill(bill: { id: string; business_id: string }) {
   }
 }
 
+/** The pile waiting for "Read": small previews, each removable. */
+function Tray({ files, onRemove }: { files: File[]; onRemove: (f: File) => void }) {
+  const [urls, setUrls] = useState<Map<File, string>>(new Map());
+  useEffect(() => {
+    const next = new Map<File, string>();
+    for (const f of files) if (f.type.startsWith("image/")) next.set(f, URL.createObjectURL(f));
+    setUrls(next);
+    return () => next.forEach((u) => URL.revokeObjectURL(u));
+  }, [files]);
+  return (
+    <ul className="mt-4 flex flex-wrap gap-2" aria-label={`${files.length} files ready to read`}>
+      {files.map((f, i) => (
+        <li key={`${f.name}-${i}`} className="relative">
+          {urls.get(f)
+            ? <img src={urls.get(f)} alt={f.name} className="h-20 w-16 rounded-md border border-border bg-white object-cover" />
+            : <span className="grid h-20 w-16 place-items-center rounded-md border border-border bg-muted text-[10px] font-semibold text-muted-foreground"><FileText className="h-5 w-5" aria-hidden />PDF</span>}
+          <button type="button" onClick={() => onRemove(f)} aria-label={`Remove ${f.name}`}
+            className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-foreground text-background"><span aria-hidden className="text-xs leading-none">×</span></button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** Running count for "Upload straight to InvoiceIQ": how InvoiceIQ sorted the pile so far. */
 function QuickSummary({ items }: { items: UploadItem[] }) {
   if (!items.length) return null;
@@ -503,7 +546,7 @@ function QuickSummary({ items }: { items: UploadItem[] }) {
   const chips: [string, number, string][] = [
     ["Paid", saved.filter((i) => i.kind === "paid").length, "bg-accent text-accent-foreground"],
     ["To pay", saved.filter((i) => i.kind === "to_pay" && !i.split).length, "bg-muted text-foreground"],
-    ["Split (advance paid)", saved.filter((i) => i.split).length, "bg-review-soft text-review"],
+    ["Split", saved.filter((i) => i.split).length, "bg-review-soft text-review"],
     ["Money in", saved.filter((i) => i.kind === "received").length, "bg-accent text-accent-foreground"],
     ["Needs a look", items.filter((i) => i.status === "needs_review" || i.status === "confirm").length, "bg-review-soft text-review"],
     ["Failed", items.filter((i) => i.status === "failed" || i.status === "limit").length, "bg-destructive/10 text-destructive"],
@@ -513,7 +556,7 @@ function QuickSummary({ items }: { items: UploadItem[] }) {
       <p className="text-sm font-medium">
         {working ? <><LoaderCircle className="mr-1.5 inline h-4 w-4 animate-spin text-primary" aria-hidden />{items.length - working} of {items.length} done{uploading ? ` · ${uploading} uploading` : ""}{reading ? ` · ${reading} being read` : ""}{waitingRead ? ` · ${waitingRead} waiting` : ""}</> : <>All {items.length} read and sorted.</>}
       </p>
-      {working > 0 && <p className="mt-0.5 text-xs text-muted-foreground">Keep adding bills, or carry on using InvoiceIQ: reading continues in the background. Keep this app open until it finishes.</p>}
+      {working > 0 && <p className="mt-0.5 text-xs text-muted-foreground">You can use other pages meanwhile.</p>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         {chips.filter(([, n]) => n > 0).map(([label, n, cls]) => <span key={label} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}>{n} {label}</span>)}
       </div>
@@ -533,7 +576,7 @@ function PartPayInline({ bill }: { bill: FlowBill }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-muted">
-        Paid some already (advance)?
+        Paid some?
       </button>
     );
   }
@@ -561,10 +604,10 @@ function PartPayInline({ bill }: { bill: FlowBill }) {
 
 function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; onRetry: () => void; onSettle: (kind: DocKind) => void; onCancel: () => void }) {
   const working = item.status === "queued" || item.status === "uploading" || item.status === "reading";
-  const sorted = item.auto && item.status === "saved" ? "Sorted by InvoiceIQ: " : "";
+  const sorted = item.auto && item.status === "saved" ? "Sorted: " : "";
   const label = item.status === "queued" ? "Uploaded · waiting to be read" : item.status === "uploading" ? "Uploading"
     : item.status === "reading" ? "Reading"
-      : item.status === "saved" ? (item.auto ? sorted + (item.split ? "split into paid and still to pay" : item.kind === "received" ? "money received" : item.kind === "paid" ? "paid receipt" : "bill to pay") : item.split ? "Saved and split into paid and still to pay" : item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
+      : item.status === "saved" ? (item.auto ? sorted + (item.split ? "split" : item.kind === "received" ? "money received" : item.kind === "paid" ? "paid receipt" : "bill to pay") : item.split ? "Saved and split" : item.kind === "received" ? "Saved as money received" : item.kind === "paid" ? "Saved as paid" : "Saved as a bill to pay")
         : item.status === "needs_review" ? "Needs a look before it's saved"
           : item.status === "limit" ? "Plan limit reached"
             : item.status === "confirm" ? "Please check: is this in the right section?"
@@ -586,12 +629,9 @@ function UploadRow({ item, onRetry, onSettle, onCancel }: { item: UploadItem; on
           {item.bill && (item.status === "saved" || item.status === "needs_review" || item.status === "confirm") && (
             <p className="mt-1.5 text-sm font-medium text-foreground">We read: {billSummary(item.kind === "to_pay" || item.status === "confirm" ? item.bill : { ...item.bill, due_date: null })}</p>
           )}
-          {item.auto && item.reason && item.status === "saved" && !item.split && <p className="mt-1 text-xs text-muted-foreground">{item.reason}</p>}
           {item.split && (
             <div className="mt-2 rounded-lg border border-primary/30 bg-accent/60 p-3 text-sm">
-              <p className="flex items-center gap-1.5 font-semibold"><Scissors className="h-4 w-4 text-primary" aria-hidden /> Bill split automatically</p>
-              <p className="mt-1">{rs(item.split.paid)} already paid (advance) · <span className="font-semibold text-review">{rs(item.split.left)} still to pay</span></p>
-              <p className="mt-1 text-xs text-muted-foreground">We'll remind you before the rest is due. If this isn't right, review it.</p>
+              <p className="flex items-center gap-1.5"><Scissors className="h-4 w-4 text-primary" aria-hidden /><span className="font-semibold">Split:</span> {rs(item.split.paid)} paid · <span className="font-semibold text-review">{rs(item.split.left)} to pay</span></p>
               <Link to="/records" search={{ tab: "expenses", vendor: item.bill?.vendor ?? undefined }} className="mt-2 inline-block rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">Review</Link>
             </div>
           )}

@@ -7,8 +7,8 @@ type Shot = { file: File; url: string };
  * A camera that stays open: snap bill after bill, then send them all to be read at once.
  * Falls back to the phone's own camera when the browser can't open one here.
  */
-export function CameraBatch({ open, onClose, onDone, onFallback }: {
-  open: boolean; onClose: () => void; onDone: (files: File[]) => void; onFallback: () => void;
+export function CameraBatch({ open, onClose, onDone, onFallback, doneLabel = "Read" }: {
+  open: boolean; onClose: () => void; onDone: (files: File[]) => void; onFallback: () => void; doneLabel?: string;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -69,7 +69,7 @@ export function CameraBatch({ open, onClose, onDone, onFallback }: {
     <div className="fixed inset-0 z-[70] flex flex-col bg-black text-white" role="dialog" aria-modal="true" aria-label="Snap bills">
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <button type="button" onClick={() => finish(false)} className="rounded-full p-2 hover:bg-white/10" aria-label="Close camera"><X className="h-6 w-6" /></button>
-        <p className="text-sm font-medium">{shots.length ? `${shots.length} ${shots.length === 1 ? "bill" : "bills"} snapped` : "Point at a bill and tap the button"}</p>
+        <p className="text-sm font-medium">{shots.length ? `${shots.length} ${shots.length === 1 ? "bill" : "bills"} snapped` : "Tap to snap each bill"}</p>
         <span className="w-10" />
       </div>
       <div className="relative flex-1 overflow-hidden">
@@ -102,7 +102,7 @@ export function CameraBatch({ open, onClose, onDone, onFallback }: {
         </button>
         <button type="button" onClick={() => finish(true)} disabled={!shots.length}
           className="inline-flex w-28 items-center justify-center gap-1.5 rounded-full bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-40">
-          <Check className="h-4 w-4" aria-hidden /> Read {shots.length || ""}
+          <Check className="h-4 w-4" aria-hidden /> {doneLabel} {shots.length || ""}
         </button>
       </div>
     </div>
